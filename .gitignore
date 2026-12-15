@@ -1,0 +1,16 @@
+# Binaries & build artifacts
+backend/bin/
+backend/server
+web/dist/
+web/node_modules/
+web/tsconfig.tsbuildinfo
+*.log
+
+# Env & local secrets
+.env
+.env.local
+
+# OS & editor
+.DS_Store
+.idea/
+.vscode/

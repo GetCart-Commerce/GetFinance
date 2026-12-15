@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] All 4 deterministic Go PDF parsers parse all 13 real bank statement PDFs (22 account/Poket sections) with `Reconciliation Residual == 0` (`Opening + In - Out == Closing` exact to Rp 0.00) verified at the Statement Parser seam.
-- [ ] Generic CSV importer supports configurable column mapping (date, description, credit/debit or signed amount) with the same `dedup_hash` idempotency.
-- [ ] Re-importing the same PDF or CSV commits `0` duplicate **Journal Entries**; internal transfers, CC payments, reversals, and **Pass-Throughs** are cleanly separated and recorded in the statement import audit log.
-- [ ] **Wallets** UI supports drag-and-drop PDF/CSV upload, displays parsed preview + balance verification badge + excluded transfer summary, and commits atomically on user confirmation.
+- [x] All 4 deterministic Go PDF parsers parse all 13 real bank statement PDFs (22 account/Poket sections) with `Reconciliation Residual == 0` (`Opening + In - Out == Closing` exact to Rp 0.00) verified at the Statement Parser seam.
+- [x] Generic CSV importer supports configurable column mapping (date, description, credit/debit or signed amount) with the same `dedup_hash` idempotency.
+- [x] Re-importing the same PDF or CSV commits `0` duplicate **Journal Entries**; internal transfers, CC payments, reversals, and **Pass-Throughs** are cleanly separated and recorded in the statement import audit log.
+- [x] **Wallets** UI supports drag-and-drop PDF/CSV upload, displays parsed preview + balance verification badge + excluded transfer summary, and commits atomically on user confirmation.

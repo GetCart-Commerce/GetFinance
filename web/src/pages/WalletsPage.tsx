@@ -1,0 +1,666 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Landmark,
+  CreditCard,
+  TrendingUp,
+  Users,
+  Plus,
+  Upload,
+  CheckCircle2,
+  AlertTriangle,
+  Copy,
+  Check,
+  ArrowRightLeft,
+  FileText,
+} from 'lucide-react';
+import { api, type Account, type Ledger, type ParsedStatement } from '../lib/api';
+import { formatMinor, parseHumanAmountToMinor, todayISO } from '../lib/format';
+
+interface WalletsPageProps {
+  ledgers: Ledger[];
+  activeLedger: Ledger;
+  accounts: Account[];
+  onRefreshAll: () => void;
+  onSelectLedger: (id: string) => void;
+}
+
+export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onSelectLedger }: WalletsPageProps) {
+  const ccy = activeLedger.base_currency || 'IDR';
+
+  // Add account state
+  const [showAddAccount, setShowAddAccount] = useState(false);
+  const [acctName, setAcctName] = useState('');
+  const [acctType, setAcctType] = useState('asset');
+  const [acctSubtype, setAcctSubtype] = useState('cash');
+  const [acctCurrency, setAcctCurrency] = useState('IDR');
+  const [acctBudget, setAcctBudget] = useState('');
+  const [acctMsg, setAcctMsg] = useState('');
+
+  // Family wallet state
+  const [familyName, setFamilyName] = useState('');
+  const [familyWeekly, setFamilyWeekly] = useState('1.5jt');
+  const [familyMonthly, setFamilyMonthly] = useState('8jt');
+  const [inviteRole, setInviteRole] = useState('editor');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [generatedInvite, setGeneratedInvite] = useState<{ token: string; invite_url: string } | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [acceptToken, setAcceptToken] = useState('');
+  const [members, setMembers] = useState<{ user_id: string; email: string; name: string; role: string }[]>([]);
+  const [familyMsg, setFamilyMsg] = useState('');
+
+  // Personal -> Family transfer state
+  const personalLedger = useMemo(() => ledgers.find((l) => l.kind === 'personal'), [ledgers]);
+  const familyLedgers = useMemo(() => ledgers.filter((l) => l.kind === 'family'), [ledgers]);
+  const [txFamilyId, setTxFamilyId] = useState('');
+  const [txAmount, setTxAmount] = useState('');
+  const [txDesc, setTxDesc] = useState('Monthly family contribution');
+  const [txMsg, setTxMsg] = useState('');
+
+  // Statement importer state
+  const [useAiFallback, setUseAiFallback] = useState(false);
+  const [previewStmts, setPreviewStmts] = useState<ParsedStatement[] | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importMsg, setImportMsg] = useState('');
+  const [importError, setImportError] = useState('');
+  const [importHistory, setImportHistory] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (familyLedgers.length > 0 && !txFamilyId) {
+      setTxFamilyId(familyLedgers[0].id);
+    }
+  }, [familyLedgers, txFamilyId]);
+
+  useEffect(() => {
+    api.listMembers(activeLedger.id).then((r) => setMembers(r.members || [])).catch(() => {});
+    api.listImports(activeLedger.id).then((r) => setImportHistory(r.imports || [])).catch(() => {});
+  }, [activeLedger.id]);
+
+  const LIQUID_SUBTYPES = new Set(['checking', 'cash', 'ewallet', 'fx_cash']);
+
+  const groupedAccounts = useMemo(() => {
+    const liquid = accounts.filter((a) => a.account_type === 'asset' && LIQUID_SUBTYPES.has(a.subtype));
+    const invest = accounts.filter((a) => a.account_type === 'asset' && !LIQUID_SUBTYPES.has(a.subtype));
+    const debt = accounts.filter((a) => a.account_type === 'liability');
+    const recv = accounts.filter((a) => a.account_type === 'receivable');
+    return { liquid, invest, debt, recv };
+  }, [accounts]);
+
+  const handleAddAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAcctMsg('');
+    try {
+      await api.createAccount(activeLedger.id, {
+        name: acctName.trim(),
+        account_type: acctType,
+        subtype: acctSubtype,
+        currency: acctCurrency,
+        monthly_budget_minor: acctBudget ? parseHumanAmountToMinor(acctBudget) : 0,
+      });
+      setAcctName('');
+      setAcctBudget('');
+      setShowAddAccount(false);
+      setAcctMsg('Account created.');
+      onRefreshAll();
+    } catch (err) {
+      setAcctMsg(err instanceof Error ? err.message : 'Failed to create account');
+    }
+  };
+
+  const handleCreateFamily = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFamilyMsg('');
+    if (!familyName.trim()) return;
+    try {
+      const created = await api.createFamilyWallet({
+        name: familyName.trim(),
+        base_currency: 'IDR',
+        weekly_allowance_minor: parseHumanAmountToMinor(familyWeekly) || 1_500_000_00,
+        monthly_expense_cap_minor: parseHumanAmountToMinor(familyMonthly) || 8_000_000_00,
+      });
+      setFamilyName('');
+      setFamilyMsg(`Family Wallet "${created.name}" created.`);
+      onRefreshAll();
+      onSelectLedger(created.id);
+    } catch (err) {
+      setFamilyMsg(err instanceof Error ? err.message : 'Failed to create family wallet');
+    }
+  };
+
+  const handleGenerateInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFamilyMsg('');
+    try {
+      const res = await api.createInvite(activeLedger.id, { role: inviteRole, invited_email: inviteEmail.trim() || undefined });
+      setGeneratedInvite({ token: res.token, invite_url: res.invite_url });
+      setInviteEmail('');
+    } catch (err) {
+      setFamilyMsg(err instanceof Error ? err.message : 'Failed to create invite');
+    }
+  };
+
+  const handleAcceptInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFamilyMsg('');
+    if (!acceptToken.trim()) return;
+    try {
+      let tok = acceptToken.trim();
+      if (tok.includes('invite=')) {
+        const u = new URL(tok);
+        tok = u.searchParams.get('invite') || tok;
+      }
+      const joined = await api.acceptInvite(tok);
+      setAcceptToken('');
+      setFamilyMsg(`Joined Family Wallet "${joined.name}".`);
+      onRefreshAll();
+      onSelectLedger(joined.id);
+    } catch (err) {
+      setFamilyMsg(err instanceof Error ? err.message : 'Invalid invite token');
+    }
+  };
+
+  const handleTransferToFamily = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTxMsg('');
+    if (!personalLedger || !txFamilyId) return;
+    const amt = parseHumanAmountToMinor(txAmount);
+    if (amt <= 0) {
+      setTxMsg('Enter an amount greater than 0.');
+      return;
+    }
+    try {
+      const [pAccts, fAccts] = await Promise.all([
+        api.listAccounts(personalLedger.id),
+        api.listAccounts(txFamilyId),
+      ]);
+      const pCash =
+        pAccts.accounts.find((a) => a.account_type === 'asset' && LIQUID_SUBTYPES.has(a.subtype)) ||
+        pAccts.accounts.find((a) => a.account_type === 'asset');
+      const fCash =
+        fAccts.accounts.find((a) => a.account_type === 'asset' && LIQUID_SUBTYPES.has(a.subtype)) ||
+        fAccts.accounts.find((a) => a.account_type === 'asset');
+      if (!pCash || !fCash) {
+        setTxMsg('Could not find cash accounts on both ledgers.');
+        return;
+      }
+      await api.transferPersonalToFamily({
+        personal_ledger_id: personalLedger.id,
+        personal_asset_account_id: pCash.id,
+        family_ledger_id: txFamilyId,
+        family_asset_account_id: fCash.id,
+        amount_minor: amt,
+        tx_date: todayISO(),
+        description: txDesc.trim() || 'Family Wallet contribution',
+      });
+      setTxAmount('');
+      setTxMsg('Transfer recorded cleanly on both Personal and Family ledgers.');
+      onRefreshAll();
+    } catch (err) {
+      setTxMsg(err instanceof Error ? err.message : 'Transfer failed');
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportBusy(true);
+    setImportError('');
+    setImportMsg('');
+    setPreviewStmts(null);
+    try {
+      const res = await api.previewImport(activeLedger.id, file, useAiFallback);
+      setPreviewStmts(res.statements || []);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Failed to parse statement');
+    } finally {
+      setImportBusy(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleCommitImport = async () => {
+    if (!previewStmts || previewStmts.length === 0) return;
+    setImportBusy(true);
+    setImportError('');
+    try {
+      const res = await api.commitImport(activeLedger.id, previewStmts);
+      setImportMsg(
+        `Committed ${res.committed_entries} entries (${res.skipped_duplicates} duplicates skipped, ${res.excluded_logged} non-economic items audited).`,
+      );
+      setPreviewStmts(null);
+      onRefreshAll();
+      api.listImports(activeLedger.id).then((r) => setImportHistory(r.imports || [])).catch(() => {});
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Commit failed');
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
+  const copyText = (txt: string) => {
+    navigator.clipboard.writeText(txt).catch(() => {});
+    setCopiedInvite(true);
+    setTimeout(() => setCopiedInvite(false), 1800);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Wallets &amp; Imports</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Accounts, Shared Family Wallets, and zero-residual PDF/CSV statement ingestion
+          </p>
+        </div>
+        {activeLedger.role !== 'viewer' && (
+          <button
+            onClick={() => setShowAddAccount((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Account</span>
+          </button>
+        )}
+      </div>
+
+      {/* Add Account Collapsible Form */}
+      {showAddAccount && (
+        <form
+          onSubmit={handleAddAccount}
+          className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3"
+        >
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">New Account in {activeLedger.name}</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+            <input
+              type="text"
+              required
+              value={acctName}
+              onChange={(e) => setAcctName(e.target.value)}
+              placeholder="Account Name (e.g. Bibit RDPT)"
+              className="rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+            />
+            <select
+              value={acctType}
+              onChange={(e) => {
+                setAcctType(e.target.value);
+                if (e.target.value === 'liability') setAcctSubtype('credit_card');
+                else if (e.target.value === 'asset') setAcctSubtype('cash');
+                else setAcctSubtype('general');
+              }}
+              className="rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+            >
+              <option value="asset">Asset (Cash / Investment)</option>
+              <option value="liability">Liability (Credit Card / Loan)</option>
+              <option value="receivable">Receivable (Friend Split)</option>
+              <option value="expense">Expense Category</option>
+              <option value="income">Income Source</option>
+            </select>
+            <select
+              value={acctSubtype}
+              onChange={(e) => setAcctSubtype(e.target.value)}
+              className="rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+            >
+              <option value="cash">Liquid Cash / Bank</option>
+              <option value="investment">Investment / RDPU / RDPT</option>
+              <option value="credit_card">Credit Card</option>
+              <option value="general">General</option>
+            </select>
+            <select
+              value={acctCurrency}
+              onChange={(e) => setAcctCurrency(e.target.value)}
+              className="rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+            >
+              <option value="IDR">IDR</option>
+              <option value="USD">USD</option>
+              <option value="SGD">SGD</option>
+            </select>
+          </div>
+          {acctType === 'expense' && (
+            <input
+              type="text"
+              value={acctBudget}
+              onChange={(e) => setAcctBudget(e.target.value)}
+              placeholder="Monthly category cap (optional, e.g. 2jt)"
+              className="rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+            />
+          )}
+          <div className="flex gap-2">
+            <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
+              Save Account
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddAccount(false)}
+              className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+          {acctMsg && <div className="text-xs text-emerald-600">{acctMsg}</div>}
+        </form>
+      )}
+
+      {/* Accounts Groups */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {[
+          { title: 'Liquid Cash & Bank', icon: Landmark, color: 'text-sky-600', list: groupedAccounts.liquid },
+          { title: 'Investments & Goal Buckets', icon: TrendingUp, color: 'text-violet-600', list: groupedAccounts.invest },
+          { title: 'Credit Cards & Liabilities', icon: CreditCard, color: 'text-rose-500', list: groupedAccounts.debt },
+          { title: 'Receivables (Split Bills)', icon: ArrowRightLeft, color: 'text-amber-500', list: groupedAccounts.recv },
+        ].map((grp) => {
+          const Icon = grp.icon;
+          return (
+            <div key={grp.title} className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+              <div className="flex items-center gap-2 mb-3">
+                <Icon className={`w-4 h-4 ${grp.color}`} />
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">{grp.title}</h2>
+              </div>
+              {grp.list.length === 0 ? (
+                <div className="text-xs text-slate-400">No accounts in this group yet.</div>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {grp.list.map((a) => (
+                    <div key={a.id} className="py-2.5 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-semibold text-slate-900 dark:text-white">{a.name}</div>
+                        <div className="text-[11px] text-slate-400 uppercase">{a.currency} &middot; {a.subtype}</div>
+                      </div>
+                      <div className="text-right tabular-nums">
+                        <div className={`text-sm font-bold ${a.account_type === 'liability' && a.balance_minor < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
+                          {formatMinor(a.account_type === 'liability' ? -a.balance_minor : a.balance_minor, a.currency)}
+                        </div>
+                        {a.currency !== ccy && (
+                          <div className="text-[11px] text-slate-400">
+                            {formatMinor(a.account_type === 'liability' ? -a.base_balance_minor : a.base_balance_minor, ccy)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Bank Statement PDF & CSV Importer */}
+      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Upload className="w-4 h-4 text-emerald-600" />
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">Bank Statement Importer (PDF / CSV)</h2>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Deterministic parsers for BCA CC, BCA Tahapan (+ Pokets &amp; USD Valas), CIMB Payroll, CIMB OCTO Pay, and CSV.
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer self-start sm:self-auto">
+            <Upload className="w-3.5 h-3.5" />
+            <span>{importBusy ? 'Parsing...' : 'Upload PDF or CSV'}</span>
+            <input type="file" accept=".pdf,.csv" onChange={handleFileChange} className="hidden" disabled={importBusy} />
+          </label>
+        </div>
+
+        <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={useAiFallback}
+            onChange={(e) => setUseAiFallback(e.target.checked)}
+            className="rounded accent-emerald-600"
+          />
+          <span>Allow BYOK AI fallback if PDF bank format is unrecognized</span>
+        </label>
+
+        {importError && (
+          <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-3 rounded-xl">
+            {importError}
+          </div>
+        )}
+        {importMsg && (
+          <div className="text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 p-3 rounded-xl">
+            {importMsg}
+          </div>
+        )}
+
+        {/* Preview Table */}
+        {previewStmts && previewStmts.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-900 dark:text-white">
+                Preview: {previewStmts.length} statement section(s) ready
+              </div>
+              <button
+                onClick={handleCommitImport}
+                disabled={importBusy}
+                className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {importBusy ? 'Committing...' : 'Commit to Ledger'}
+              </button>
+            </div>
+            <div className="space-y-2">
+              {previewStmts.map((st, idx) => {
+                const econCount = st.transactions.filter((t) => !t.is_excluded).length;
+                const exclCount = st.transactions.filter((t) => t.is_excluded).length;
+                const balanced = st.residual_minor === 0;
+                return (
+                  <div
+                    key={idx}
+                    className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-900 dark:text-white">
+                        {st.account} {st.sub_account ? `(${st.sub_account})` : ''} &middot; {st.period}
+                      </div>
+                      <div className="text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                        {econCount} economic &middot; {exclCount} excluded &middot; Closing {formatMinor(st.closing_minor, st.currency)}
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold tabular-nums ${
+                        balanced
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                      }`}
+                    >
+                      {balanced ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+                      Residual: {formatMinor(st.residual_minor, st.currency)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Past Imports Audit Log */}
+        {importHistory.length > 0 && (
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+              Recent Statement Imports
+            </div>
+            <div className="space-y-1.5">
+              {importHistory.slice(0, 5).map((imp) => (
+                <div key={imp.id} className="flex items-center justify-between text-xs py-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                      {imp.account_label} {imp.sub_account ? `(${imp.sub_account})` : ''} &middot; {imp.period}
+                    </span>
+                  </div>
+                  <span className="text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0 font-semibold">
+                    {imp.economic_count} tx &middot; Res {formatMinor(imp.residual_minor, imp.currency)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Shared Family Wallets Management */}
+      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-5">
+        <div className="flex items-center gap-2">
+          <Users className="w-4 h-4 text-emerald-600" />
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">Shared Family Wallets</h2>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Create Family Wallet */}
+          <form onSubmit={handleCreateFamily} className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 space-y-3">
+            <div className="text-xs font-bold text-slate-900 dark:text-white">Create New Family Wallet</div>
+            <input
+              type="text"
+              required
+              value={familyName}
+              onChange={(e) => setFamilyName(e.target.value)}
+              placeholder="e.g. Rumah Tangga Kita"
+              className="w-full rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={familyWeekly}
+                onChange={(e) => setFamilyWeekly(e.target.value)}
+                placeholder="Weekly cap (1.5jt)"
+                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+              />
+              <input
+                type="text"
+                value={familyMonthly}
+                onChange={(e) => setFamilyMonthly(e.target.value)}
+                placeholder="Monthly cap (8jt)"
+                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+              />
+            </div>
+            <button type="submit" className="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
+              Create Family Wallet
+            </button>
+          </form>
+
+          {/* Join via Invite Link / Token */}
+          <form onSubmit={handleAcceptInvite} className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 space-y-3">
+            <div className="text-xs font-bold text-slate-900 dark:text-white">Join an Existing Family Wallet</div>
+            <input
+              type="text"
+              value={acceptToken}
+              onChange={(e) => setAcceptToken(e.target.value)}
+              placeholder="Paste invite link or token"
+              className="w-full rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+            />
+            <button type="submit" className="w-full py-2 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-semibold cursor-pointer">
+              Accept Invite
+            </button>
+          </form>
+        </div>
+
+        {/* Invite Members to Active Family Wallet */}
+        {activeLedger.kind === 'family' && activeLedger.role === 'owner' && (
+          <form onSubmit={handleGenerateInvite} className="rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/30 p-4 space-y-3">
+            <div className="text-xs font-bold text-slate-900 dark:text-white">
+              Invite Partner / Member to &ldquo;{activeLedger.name}&rdquo;
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="email"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                placeholder="Optional email lock"
+                className="flex-1 rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+              />
+              <select
+                value={inviteRole}
+                onChange={(e) => setInviteRole(e.target.value)}
+                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+              >
+                <option value="editor">Editor (Can log &amp; view)</option>
+                <option value="viewer">Viewer (Read only)</option>
+                <option value="owner">Owner (Full admin)</option>
+              </select>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
+                Generate Link
+              </button>
+            </div>
+            {generatedInvite && (
+              <div className="rounded-xl bg-white dark:bg-slate-900 p-3 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">
+                <code className="truncate text-emerald-700 dark:text-emerald-400">{generatedInvite.invite_url}</code>
+                <button
+                  type="button"
+                  onClick={() => copyText(generatedInvite.invite_url)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-semibold shrink-0 cursor-pointer"
+                >
+                  {copiedInvite ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedInvite ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+            )}
+          </form>
+        )}
+
+        {/* Active Ledger Members List */}
+        {members.length > 0 && (
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Members of {activeLedger.name}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {members.map((m) => (
+                <div
+                  key={m.user_id}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs flex items-center gap-2"
+                >
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">{m.name}</span>
+                  <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 text-slate-500">
+                    {m.role}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Personal -> Family Contribution Transfer */}
+        {personalLedger && familyLedgers.length > 0 && (
+          <form onSubmit={handleTransferToFamily} className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 space-y-3">
+            <div className="text-xs font-bold text-slate-900 dark:text-white">
+              Contribute from Personal Ledger to Family Wallet
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select
+                value={txFamilyId}
+                onChange={(e) => setTxFamilyId(e.target.value)}
+                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+              >
+                {familyLedgers.map((fl) => (
+                  <option key={fl.id} value={fl.id}>
+                    {fl.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={txAmount}
+                onChange={(e) => setTxAmount(e.target.value)}
+                placeholder="Amount (e.g. 5jt)"
+                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 tabular-nums"
+              />
+              <input
+                type="text"
+                value={txDesc}
+                onChange={(e) => setTxDesc(e.target.value)}
+                placeholder="Memo"
+                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+              />
+            </div>
+            <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
+              Record Dual-Ledger Contribution
+            </button>
+            {txMsg && <div className="text-xs text-emerald-700 dark:text-emerald-400">{txMsg}</div>}
+          </form>
+        )}
+
+        {familyMsg && <div className="text-xs text-emerald-700 dark:text-emerald-400">{familyMsg}</div>}
+      </div>
+    </div>
+  );
+}

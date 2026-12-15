@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] **Users** can save/test/delete BYOK LLM provider configs in Settings; API keys are encrypted at rest with AES-256-GCM and never returned in plaintext after creation.
-- [ ] Natural-text quick entry returns a structured draft **Action** (amount, category, account, merchant) for user confirmation; **"Ask Advisor"** sends the deterministic **Affordability Check** payload to the configured provider for concise advice; AI fallback statement parser still enforces the arithmetic balance check before commit.
-- [ ] **Users** can create, list, and revoke scoped API keys (`gf_live_...`) limited to `read`/`write` and specific **Ledgers**.
-- [ ] Built-in `/mcp` JSON-RPC endpoint exposes `get_balance_sheet`, `get_spending_summary`, `check_affordability`, `log_expense`, and `list_goals`, respecting API key **Ledger** scopes and verified with HTTP API seam tests (using stub HTTP LLM transport, no live paid keys required in tests).
+- [x] **Users** can save/test/delete BYOK LLM provider configs in Settings; API keys are encrypted at rest with AES-256-GCM and never returned in plaintext after creation.
+- [x] Natural-text quick entry returns a structured draft **Action** (amount, category, account, merchant) for user confirmation; **"Ask Advisor"** sends the deterministic **Affordability Check** payload to the configured provider for concise advice; AI fallback statement parser still enforces the arithmetic balance check before commit.
+- [x] **Users** can create, list, and revoke scoped API keys (`gf_live_...`) limited to `read`/`write` and specific **Ledgers**.
+- [x] Built-in `/mcp` JSON-RPC endpoint exposes `get_balance_sheet`, `get_spending_summary`, `check_affordability`, `log_expense`, and `list_goals`, respecting API key **Ledger** scopes and verified with HTTP API seam tests (using stub HTTP LLM transport, no live paid keys required in tests).

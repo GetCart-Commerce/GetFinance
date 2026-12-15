@@ -6,8 +6,8 @@
 
 **Status:** ready-for-agent
 
-- [ ] A **User** can create a **Family Wallet**, invite another **User** via invite link/token, and manage member roles (`owner`, `editor`, `viewer`).
-- [ ] RBAC enforcement verified at the HTTP API seam: `viewer` can read but receives 403 on writes; `editor` can record **Journal Entries**; `owner` can invite/remove members and edit wallet settings; non-members receive 403/404.
-- [ ] Shared **Journal Entries** record `paid_by_user_id` and expose a per-member contribution summary alongside pooled family totals.
-- [ ] A personal-to-family contribution action records balanced legs in both the **Personal Ledger** and **Family Wallet** without exposing any private account details to family members.
-- [ ] Top **Ledger** switcher pill updates Home, Activity, Goals, and Wallets context seamlessly on mobile and desktop.
+- [x] A **User** can create a **Family Wallet**, invite another **User** via invite link/token, and manage member roles (`owner`, `editor`, `viewer`).
+- [x] RBAC enforcement verified at the HTTP API seam: `viewer` can read but receives 403 on writes; `editor` can record **Journal Entries**; `owner` can invite/remove members and edit wallet settings; non-members receive 403/404.
+- [x] Shared **Journal Entries** record `paid_by_user_id` and expose a per-member contribution summary alongside pooled family totals.
+- [x] A personal-to-family contribution action records balanced legs in both the **Personal Ledger** and **Family Wallet** without exposing any private account details to family members.
+- [x] Top **Ledger** switcher pill updates Home, Activity, Goals, and Wallets context seamlessly on mobile and desktop.

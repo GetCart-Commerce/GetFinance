@@ -1,0 +1,357 @@
+import React from 'react';
+import {
+  ShieldCheck,
+  TrendingUp,
+  CreditCard,
+  Landmark,
+  Users,
+  ArrowUpRight,
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ChevronRight,
+} from 'lucide-react';
+import type { JournalEntry, LedgerSummary } from '../lib/api';
+import { formatMinor } from '../lib/format';
+
+interface HomePageProps {
+  summary: LedgerSummary | null;
+  recentEntries: JournalEntry[];
+  month: string;
+  onChangeMonth: (month: string) => void;
+  onOpenAffordability: () => void;
+  onOpenQuickAdd: () => void;
+  onGoActivity: () => void;
+}
+
+export function HomePage({
+  summary,
+  recentEntries,
+  month,
+  onChangeMonth,
+  onOpenAffordability,
+  onOpenQuickAdd,
+  onGoActivity,
+}: HomePageProps) {
+  if (!summary) {
+    return (
+      <div className="space-y-4 animate-pulse">
+        <div className="h-36 rounded-3xl bg-slate-200 dark:bg-slate-800" />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const ccy = summary.ledger.base_currency || 'IDR';
+  const weeklyCap = Math.max(summary.ledger.weekly_allowance_minor, 1);
+  const weeklyPct = Math.min(100, Math.max(0, Math.round((summary.weekly_spent_minor / weeklyCap) * 100)));
+  const monthlyCap = Math.max(summary.ledger.monthly_expense_cap_minor, 1);
+  const monthlyPct = Math.min(100, Math.max(0, Math.round((summary.monthly_expense_minor / monthlyCap) * 100)));
+
+  const weeklyTone =
+    summary.weekly_remaining_minor < 0
+      ? 'bg-rose-500'
+      : weeklyPct >= 80
+        ? 'bg-amber-500'
+        : 'bg-emerald-500';
+  const monthlyTone =
+    summary.monthly_remaining_minor < 0
+      ? 'bg-rose-500'
+      : monthlyPct >= 85
+        ? 'bg-amber-500'
+        : 'bg-emerald-500';
+
+  const entryDisplayAmount = (entry: JournalEntry): number => {
+    const pos = entry.lines.filter((l) => l.base_amount_minor > 0).reduce((s, l) => s + l.base_amount_minor, 0);
+    return pos;
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Month Selector & Quick Greeting */}
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Overview</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Real-time double-entry balance and weekly guardrails
+          </p>
+        </div>
+        <input
+          type="month"
+          value={month}
+          onChange={(e) => onChangeMonth(e.target.value)}
+          className="rounded-xl px-3 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 tabular-nums"
+        />
+      </div>
+
+      {/* Hero Bento Row: Weekly Allowance + Can I Buy This? */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Weekly Allowance & Monthly Cap Card */}
+        <div className="lg:col-span-2 rounded-3xl bg-slate-900 dark:bg-slate-900 text-white p-5 sm:p-6 shadow-sm border border-slate-800 relative overflow-hidden">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <div className="text-xs font-medium uppercase tracking-wider text-slate-400">Weekly Safe-to-Spend Left</div>
+              <div className={`text-3xl sm:text-4xl font-extrabold tabular-nums mt-1 ${summary.weekly_remaining_minor < 0 ? 'text-rose-400' : 'text-white'}`}>
+                {formatMinor(summary.weekly_remaining_minor, ccy)}
+              </div>
+              <div className="text-xs text-slate-400 mt-1 tabular-nums">
+                Spent {formatMinor(summary.weekly_spent_minor, ccy)} of {formatMinor(summary.ledger.weekly_allowance_minor, ccy)} weekly cap
+              </div>
+            </div>
+            <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums ${
+              summary.weekly_remaining_minor < 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'
+            }`}>
+              {weeklyPct}% used
+            </span>
+          </div>
+
+          <div className="mt-4 h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+            <div className={`h-full rounded-full transition-all ${weeklyTone}`} style={{ width: `${weeklyPct}%` }} />
+          </div>
+
+          <div className="mt-5 pt-4 border-t border-slate-800">
+            <div className="flex items-center justify-between text-xs mb-1.5">
+              <span className="text-slate-400">Monthly Expense Cap ({month})</span>
+              <span className="font-semibold tabular-nums">
+                {formatMinor(summary.monthly_expense_minor, ccy)} / {formatMinor(summary.ledger.monthly_expense_cap_minor, ccy)}
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div className={`h-full rounded-full transition-all ${monthlyTone}`} style={{ width: `${monthlyPct}%` }} />
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-slate-400 mt-2 tabular-nums">
+              <span>Income: {formatMinor(summary.monthly_income_minor, ccy, true)}</span>
+              <span className={summary.monthly_surplus_minor >= 0 ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
+                Net Surplus: {formatMinor(summary.monthly_surplus_minor, ccy, true)}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* 1-Tap Pre-Spend Guardrail CTA Card */}
+        <div className="rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white p-5 sm:p-6 flex flex-col justify-between shadow-sm">
+          <div>
+            <div className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center mb-3">
+              <ShieldCheck className="w-5 h-5 text-white" />
+            </div>
+            <h2 className="text-lg font-bold leading-snug">Thinking about buying something?</h2>
+            <p className="text-xs text-emerald-100 mt-1.5 leading-relaxed">
+              Check your weekly allowance, liquid runway, and exact Wedding/House goal delay before you tap pay.
+            </p>
+          </div>
+          <div className="mt-4 flex flex-col gap-2">
+            <button
+              onClick={onOpenAffordability}
+              className="w-full py-2.5 px-4 rounded-xl bg-white text-emerald-800 font-bold text-sm hover:bg-emerald-50 active:scale-[0.99] transition cursor-pointer"
+            >
+              Can I Buy This?
+            </button>
+            <button
+              onClick={onOpenQuickAdd}
+              className="md:hidden w-full py-2 px-4 rounded-xl bg-emerald-800/50 text-white font-semibold text-xs hover:bg-emerald-800/70 transition cursor-pointer"
+            >
+              + Log Entry
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Balance Sheet Bento Grid */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>Net Worth</span>
+            <TrendingUp className="w-4 h-4 text-emerald-600" />
+          </div>
+          <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
+            {formatMinor(summary.net_worth_minor, ccy, true)}
+          </div>
+          <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.net_worth_minor, ccy)}</div>
+        </div>
+
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>Liquid Cash</span>
+            <Landmark className="w-4 h-4 text-sky-600" />
+          </div>
+          <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
+            {formatMinor(summary.liquid_cash_minor, ccy, true)}
+          </div>
+          <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.liquid_cash_minor, ccy)}</div>
+        </div>
+
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>Investments</span>
+            <TrendingUp className="w-4 h-4 text-violet-600" />
+          </div>
+          <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
+            {formatMinor(summary.investment_assets_minor, ccy, true)}
+          </div>
+          <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+            Receivables: {formatMinor(summary.receivables_minor, ccy, true)}
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>CC &amp; Debt</span>
+            <CreditCard className="w-4 h-4 text-rose-500" />
+          </div>
+          <div className={`text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 ${summary.total_liabilities_minor > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
+            {formatMinor(summary.total_liabilities_minor, ccy, true)}
+          </div>
+          <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.total_liabilities_minor, ccy)}</div>
+        </div>
+      </div>
+
+      {/* Family Wallet Member Contributions (only shown on Family Wallets) */}
+      {summary.ledger.kind === 'family' && summary.member_contributions && summary.member_contributions.length > 0 && (
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+          <div className="flex items-center gap-2 mb-3">
+            <Users className="w-4 h-4 text-emerald-600" />
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Family Member Contributions ({month})</h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {summary.member_contributions.map((m) => (
+              <div
+                key={m.user_id}
+                className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-3.5 flex items-center justify-between"
+              >
+                <div>
+                  <div className="text-sm font-semibold text-slate-900 dark:text-white">{m.name}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Member activity</div>
+                </div>
+                <div className="text-right tabular-nums text-xs space-y-0.5">
+                  <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                    In: {formatMinor(m.contributed_minor, ccy)}
+                  </div>
+                  <div className="text-slate-600 dark:text-slate-300">
+                    Spent: {formatMinor(m.spent_minor, ccy)}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Lower Grid: Category Caps + Recent Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Category Spend Guardrails */}
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-3">Category Caps ({month})</h2>
+          <div className="space-y-3">
+            {summary.category_spends.filter((c) => c.monthly_budget_minor > 0 || c.spent_minor > 0).length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">No spending logged this month yet.</p>
+            ) : (
+              summary.category_spends
+                .filter((c) => c.monthly_budget_minor > 0 || c.spent_minor > 0)
+                .slice(0, 8)
+                .map((cat) => {
+                  const pct =
+                    cat.monthly_budget_minor > 0
+                      ? Math.min(100, Math.round((cat.spent_minor / cat.monthly_budget_minor) * 100))
+                      : 0;
+                  const over = cat.monthly_budget_minor > 0 && cat.spent_minor > cat.monthly_budget_minor;
+                  return (
+                    <div key={cat.account_id} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-slate-700 dark:text-slate-200 truncate">{cat.name}</span>
+                        <span className={`tabular-nums font-semibold ${over ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300'}`}>
+                          {formatMinor(cat.spent_minor, ccy, true)}
+                          {cat.monthly_budget_minor > 0 && (
+                            <span className="text-slate-400 font-normal"> / {formatMinor(cat.monthly_budget_minor, ccy, true)}</span>
+                          )}
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${over ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                          style={{ width: `${cat.monthly_budget_minor > 0 ? pct : Math.min(100, cat.spent_minor > 0 ? 15 : 0)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+            )}
+          </div>
+        </div>
+
+        {/* Recent Activity */}
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Recent Activity</h2>
+            <button
+              onClick={onGoActivity}
+              className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5 hover:underline cursor-pointer"
+            >
+              <span>See all</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          {recentEntries.length === 0 ? (
+            <div className="text-center py-8 text-xs text-slate-500 dark:text-slate-400">
+              No entries yet. Tap <span className="font-semibold text-emerald-600">+</span> to log your first entry or import a bank statement.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {recentEntries.slice(0, 6).map((entry) => {
+                const amt = entryDisplayAmount(entry);
+                const isIncome = entry.ux_action === 'income';
+                const isSpend = entry.ux_action === 'spend';
+                return (
+                  <div key={entry.id} className="py-2.5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          isIncome
+                            ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'
+                            : isSpend
+                              ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {isIncome ? (
+                          <ArrowDownLeft className="w-4 h-4" />
+                        ) : isSpend ? (
+                          <ArrowUpRight className="w-4 h-4" />
+                        ) : (
+                          <ArrowLeftRight className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                          {entry.merchant || entry.description}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {entry.tx_date} &middot; {entry.ux_action}
+                          {entry.paid_by_name ? ` · ${entry.paid_by_name}` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <div
+                      className={`text-sm font-bold tabular-nums shrink-0 ${
+                        isIncome
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : isSpend
+                            ? 'text-slate-900 dark:text-white'
+                            : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {isIncome ? '+' : isSpend ? '-' : ''}
+                      {formatMinor(amt, ccy)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

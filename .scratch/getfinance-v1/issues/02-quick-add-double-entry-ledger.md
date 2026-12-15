@@ -6,8 +6,8 @@
 
 **Status:** ready-for-agent
 
-- [ ] Recording `spend`, `income`, `move` (internal transfer / CC bill payment / investment move), `split` (**Receivable** + reimbursement), and `sync` creates balanced zero-sum **Journal Lines** in exact integer **Minor Units**.
-- [ ] Paying a credit card bill or moving funds between asset **Accounts** produces Rp 0 monthly spending impact while updating balances accurately.
-- [ ] Multi-currency **Accounts** (e.g., USD alongside IDR) store native **Minor Units**, FX rate, and **Base Currency** equivalent, rolling cleanly into Net Worth.
-- [ ] Unbalanced or cross-ledger **Journal Entries** are rejected atomically; duplicate `idempotency_key` writes return the original entry without double-posting.
-- [ ] Mobile Quick-Add bottom sheet and **Activity** screen allow creating, filtering, and viewing entries naturally without exposing debit/credit jargon.
+- [x] Recording `spend`, `income`, `move` (internal transfer / CC bill payment / investment move), `split` (**Receivable** + reimbursement), and `sync` creates balanced zero-sum **Journal Lines** in exact integer **Minor Units**.
+- [x] Paying a credit card bill or moving funds between asset **Accounts** produces Rp 0 monthly spending impact while updating balances accurately.
+- [x] Multi-currency **Accounts** (e.g., USD alongside IDR) store native **Minor Units**, FX rate, and **Base Currency** equivalent, rolling cleanly into Net Worth.
+- [x] Unbalanced or cross-ledger **Journal Entries** are rejected atomically; duplicate `idempotency_key` writes return the original entry without double-posting.
+- [x] Mobile Quick-Add bottom sheet and **Activity** screen allow creating, filtering, and viewing entries naturally without exposing debit/credit jargon.

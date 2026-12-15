@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] IndexedDB read cache hydrates Home balances, caps, and recent activity immediately on boot and refreshes in the background when online.
-- [ ] Quick-Add entries submitted while offline queue into the **Offline Outbox** with deterministic `idempotency_key`s, show a pending sync badge, and flush automatically upon reconnection without creating duplicates (verified by Vitest).
-- [ ] Multi-stage `Dockerfile` and `docker-compose.yml` build and run cleanly end-to-end with PostgreSQL 16, serving `/healthz`, `/api/v1/*`, `/mcp`, and the standalone PWA with rate limiting and security headers.
-- [ ] Two-axis `code-review` (Standards + Spec) issues resolved and live mobile (390x844) + desktop (1280x800) browser checks pass cleanly.
+- [x] IndexedDB read cache hydrates Home balances, caps, and recent activity immediately on boot and refreshes in the background when online.
+- [x] Quick-Add entries submitted while offline queue into the **Offline Outbox** with deterministic `idempotency_key`s, show a pending sync badge, and flush automatically upon reconnection without creating duplicates (verified by Vitest).
+- [x] Multi-stage `Dockerfile` and `docker-compose.yml` build and run cleanly end-to-end with PostgreSQL 16, serving `/healthz`, `/api/v1/*`, `/mcp`, and the standalone PWA with rate limiting and security headers.
+- [x] Two-axis `code-review` (Standards + Spec) issues resolved and live mobile (390x844) + desktop (1280x800) browser checks pass cleanly.

@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] **Users** can create, edit, and link **Goal Buckets** (Emergency, Near-Term Cash Goal, House DP+Closing, **Parallel Portfolio**) to one or more **Accounts**, displaying live funded balance, remaining gap, and `% Funded`.
-- [ ] Interactive Goal & Parallel Investing Planner calculates monthly investable surplus, 80/20 (editable) goal vs parallel wealth split, months to reach near-term cash targets, and projected **Parallel Portfolio** wealth across editable salary/side-income/partner inputs.
-- [ ] KPR Stress Test computes exact monthly installments (`PMT`) across promo fixed (5.5%), step-up (7.5%), typical floating (9.5%), and stress floating (11.0%) rates for 15-year and 20-year tenors, flagging `PASS` or `FAIL` against a configurable max DSR (default 35%).
-- [ ] Go tests verify `PMT`, `FV`, `NPER`, and DSR outputs against independent worked financial examples.
+- [x] **Users** can create, edit, and link **Goal Buckets** (Emergency, Near-Term Cash Goal, House DP+Closing, **Parallel Portfolio**) to one or more **Accounts**, displaying live funded balance, remaining gap, and `% Funded`.
+- [x] Interactive Goal & Parallel Investing Planner calculates monthly investable surplus, 80/20 (editable) goal vs parallel wealth split, months to reach near-term cash targets, and projected **Parallel Portfolio** wealth across editable salary/side-income/partner inputs.
+- [x] KPR Stress Test computes exact monthly installments (`PMT`) across promo fixed (5.5%), step-up (7.5%), typical floating (9.5%), and stress floating (11.0%) rates for 15-year and 20-year tenors, flagging `PASS` or `FAIL` against a configurable max DSR (default 35%).
+- [x] Go tests verify `PMT`, `FV`, `NPER`, and DSR outputs against independent worked financial examples.
