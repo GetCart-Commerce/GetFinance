@@ -511,19 +511,30 @@ func (s *Service) HandleMCP(ctx context.Context, user auth.User, apiKey *auth.AP
 	switch req.Method {
 	case "initialize":
 		resp.Result = map[string]any{
-			"protocolVersion": "2024-11-05",
-			"serverInfo":      map[string]string{"name": "getfinance-mcp", "version": "1.0.0"},
+			"protocolVersion": "2025-03-26",
+			"serverInfo":      map[string]string{"name": "getfinance-mcp", "version": "1.1.0"},
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 		}
+		return resp
+
+	case "ping":
+		resp.Result = map[string]any{}
+		return resp
+
+	case "notifications/initialized", "notifications/cancelled":
+		resp.Result = map[string]any{}
 		return resp
 
 	case "tools/list":
 		resp.Result = map[string]any{
 			"tools": []map[string]any{
+				{"name": "list_ledgers", "description": "List accessible Personal and Family ledgers for the user.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{}}},
+				{"name": "list_accounts", "description": "List accounts and categories inside a ledger.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}}}},
 				{"name": "get_balance_sheet", "description": "Get real-time accounts, assets, liabilities, and net worth for a ledger.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "month": map[string]any{"type": "string"}}}},
 				{"name": "get_spending_summary", "description": "Get monthly income, expenses by category, and weekly allowance remaining.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "month": map[string]any{"type": "string"}}}},
 				{"name": "check_affordability", "description": "Run deterministic pre-spend affordability check before buying an item.", "inputSchema": map[string]any{"type": "object", "required": []string{"amount_idr"}, "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "amount_idr": map[string]any{"type": "number"}, "item_name": map[string]any{"type": "string"}}}},
 				{"name": "log_expense", "description": "Record a balanced double-entry spend journal entry.", "inputSchema": map[string]any{"type": "object", "required": []string{"amount_idr", "merchant"}, "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "amount_idr": map[string]any{"type": "number"}, "merchant": map[string]any{"type": "string"}, "category_name": map[string]any{"type": "string"}, "account_name": map[string]any{"type": "string"}, "tx_date": map[string]any{"type": "string"}}}},
+				{"name": "record_entry", "description": "Record any balanced journal entry (spend, income, move, split, sync) using account names.", "inputSchema": map[string]any{"type": "object", "required": []string{"ux_action", "amount_idr", "from_account_name", "to_account_name", "merchant"}, "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "ux_action": map[string]any{"type": "string", "enum": []string{"spend", "income", "move", "split", "sync"}}, "amount_idr": map[string]any{"type": "number"}, "from_account_name": map[string]any{"type": "string"}, "to_account_name": map[string]any{"type": "string"}, "merchant": map[string]any{"type": "string"}, "description": map[string]any{"type": "string"}, "tx_date": map[string]any{"type": "string"}}}},
 				{"name": "list_goals", "description": "List 4-bucket goals, funding status, parallel investment scenarios, and KPR stress test.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}}}},
 			},
 		}
@@ -585,6 +596,40 @@ func (s *Service) resolveMCPLedger(ctx context.Context, userID uuid.UUID, apiKey
 
 func (s *Service) callMCPTool(ctx context.Context, user auth.User, apiKey *auth.APIKeyContext, name string, rawArgs json.RawMessage) (any, error) {
 	switch name {
+	case "list_ledgers":
+		if apiKey != nil && !apiKey.HasScope("read") {
+			return nil, errors.New("api key lacks required scope: read")
+		}
+		ledgers, err := s.ledgerSvc.ListUserLedgers(ctx, user.ID)
+		if err != nil {
+			return nil, err
+		}
+		if apiKey != nil {
+			filtered := make([]ledger.Ledger, 0, len(ledgers))
+			for _, l := range ledgers {
+				if apiKey.AllowsLedger(l.ID) {
+					filtered = append(filtered, l)
+				}
+			}
+			ledgers = filtered
+		}
+		return map[string]any{"ledgers": ledgers}, nil
+
+	case "list_accounts":
+		var a struct {
+			LedgerID string `json:"ledger_id"`
+		}
+		_ = json.Unmarshal(rawArgs, &a)
+		lid, err := s.resolveMCPLedger(ctx, user.ID, apiKey, a.LedgerID, "read", "viewer")
+		if err != nil {
+			return nil, err
+		}
+		accts, err := s.ledgerSvc.ListAccounts(ctx, lid)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"accounts": accts}, nil
+
 	case "get_balance_sheet", "get_spending_summary":
 		var a struct {
 			LedgerID string `json:"ledger_id"`
@@ -657,6 +702,56 @@ func (s *Service) callMCPTool(ctx context.Context, user auth.User, apiKey *auth.
 			ToAccountID:   toID,
 			Merchant:      a.Merchant,
 			Description:   a.Merchant,
+			Source:        "mcp",
+		})
+
+	case "record_entry":
+		var a struct {
+			LedgerID        string  `json:"ledger_id"`
+			UXAction        string  `json:"ux_action"`
+			AmountIDR       float64 `json:"amount_idr"`
+			FromAccountName string  `json:"from_account_name"`
+			ToAccountName   string  `json:"to_account_name"`
+			Merchant        string  `json:"merchant"`
+			Description     string  `json:"description"`
+			TxDate          string  `json:"tx_date"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil || a.AmountIDR <= 0 || strings.TrimSpace(a.Merchant) == "" {
+			return nil, errors.New("ux_action, amount_idr, from_account_name, to_account_name, and merchant are required")
+		}
+		lid, err := s.resolveMCPLedger(ctx, user.ID, apiKey, a.LedgerID, "write", "editor")
+		if err != nil {
+			return nil, err
+		}
+		accts, err := s.ledgerSvc.ListAccounts(ctx, lid)
+		if err != nil {
+			return nil, err
+		}
+		var fromID, toID uuid.UUID
+		for _, ac := range accts {
+			if fromID == uuid.Nil && strings.EqualFold(ac.Name, strings.TrimSpace(a.FromAccountName)) {
+				fromID = ac.ID
+			}
+			if toID == uuid.Nil && strings.EqualFold(ac.Name, strings.TrimSpace(a.ToAccountName)) {
+				toID = ac.ID
+			}
+		}
+		if fromID == uuid.Nil || toID == uuid.Nil {
+			return nil, errors.New("could not match from_account_name or to_account_name; call list_accounts first")
+		}
+		desc := strings.TrimSpace(a.Description)
+		if desc == "" {
+			desc = a.Merchant
+		}
+		return s.ledgerSvc.RecordAction(ctx, lid, user.ID, ledger.RecordActionInput{
+			TxDate:        a.TxDate,
+			UXAction:      strings.ToLower(strings.TrimSpace(a.UXAction)),
+			AmountMinor:   int64(math.Round(a.AmountIDR * 100)),
+			Currency:      "IDR",
+			FromAccountID: fromID,
+			ToAccountID:   toID,
+			Merchant:      a.Merchant,
+			Description:   desc,
 			Source:        "mcp",
 		})
 

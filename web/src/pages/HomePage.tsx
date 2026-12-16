@@ -17,6 +17,8 @@ interface HomePageProps {
   summary: LedgerSummary | null;
   recentEntries: JournalEntry[];
   month: string;
+  loadError?: string;
+  onRetry?: () => void;
   onChangeMonth: (month: string) => void;
   onOpenAffordability: () => void;
   onOpenQuickAdd: () => void;
@@ -27,12 +29,30 @@ export function HomePage({
   summary,
   recentEntries,
   month,
+  loadError,
+  onRetry,
   onChangeMonth,
   onOpenAffordability,
   onOpenQuickAdd,
   onGoActivity,
 }: HomePageProps) {
   if (!summary) {
+    if (loadError) {
+      return (
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900 p-6 text-center space-y-3">
+          <div className="text-sm font-bold text-rose-700 dark:text-rose-300">Could not load ledger overview</div>
+          <p className="text-xs text-slate-600 dark:text-slate-400">{loadError}</p>
+          {onRetry && (
+            <button
+              onClick={onRetry}
+              className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      );
+    }
     return (
       <div className="space-y-4 animate-pulse">
         <div className="h-36 rounded-3xl bg-slate-200 dark:bg-slate-800" />

@@ -1080,6 +1080,10 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, ai.MCPResponse{JSONRPC: "2.0", Error: map[string]any{"code": -32700, "message": "parse error"}})
 		return
 	}
+	if strings.HasPrefix(req.Method, "notifications/") && req.ID == nil {
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
 	resp := s.aiSvc.HandleMCP(r.Context(), currentUser(r), currentAPIKey(r), req)
 	writeJSON(w, http.StatusOK, resp)
 }

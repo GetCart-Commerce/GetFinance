@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   api,
+  ApiError,
   type Account,
   type GoalsOverview,
   type JournalEntry,
@@ -32,6 +33,7 @@ export function App() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [goalsOverview, setGoalsOverview] = useState<GoalsOverview | null>(null);
+  const [loadError, setLoadError] = useState<string>('');
 
   const [actionFilter, setActionFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -141,6 +143,7 @@ export function App() {
     if (!activeLedger) return;
     const lid = activeLedger.id;
     const cacheKey = `ledger:${lid}:${month}`;
+    setLoadError('');
 
     // Hydrate instantly from IndexedDB read cache first
     const cached = await loadReadCache<{
@@ -159,30 +162,48 @@ export function App() {
 
     if (!navigator.onLine) return;
 
-    try {
-      const [sumRes, acctsRes, entriesRes, goalsRes] = await Promise.all([
-        api.getSummary(lid, month),
-        api.listAccounts(lid),
-        api.listEntries(lid, { month, action: actionFilter || undefined, q: searchQuery || undefined }),
-        api.getGoals(lid),
-      ]);
-      setSummary(sumRes);
-      setAccounts(acctsRes.accounts || []);
-      setEntries(entriesRes.entries || []);
-      setGoalsOverview(goalsRes);
+    const [sumR, acctsR, entriesR, goalsR] = await Promise.allSettled([
+      api.getSummary(lid, month),
+      api.listAccounts(lid),
+      api.listEntries(lid, { month, action: actionFilter || undefined, q: searchQuery || undefined }),
+      api.getGoals(lid),
+    ]);
 
-      if (!actionFilter && !searchQuery) {
-        await saveReadCache(cacheKey, {
-          summary: sumRes,
-          accounts: acctsRes.accounts || [],
-          entries: entriesRes.entries || [],
-          goals: goalsRes,
-        }).catch(() => {});
+    if (sumR.status === 'fulfilled') {
+      setSummary(sumR.value);
+    } else {
+      const err = sumR.reason;
+      if (err instanceof ApiError && err.status === 401) {
+        setUser(null);
+        setSummary(null);
+        showToast('Session cookie was not accepted. Make sure you are on https://getfinance.powerup.id and sign in again.');
+        return;
       }
-    } catch {
-      // Keep cached data visible if fetch fails
+      if (!cached) {
+        setLoadError(err instanceof Error ? err.message : 'Failed to load ledger summary.');
+      }
     }
-  }, [activeLedger, month, actionFilter, searchQuery]);
+
+    if (acctsR.status === 'fulfilled') setAccounts(acctsR.value.accounts || []);
+    if (entriesR.status === 'fulfilled') setEntries(entriesR.value.entries || []);
+    if (goalsR.status === 'fulfilled') setGoalsOverview(goalsR.value);
+
+    if (
+      !actionFilter &&
+      !searchQuery &&
+      sumR.status === 'fulfilled' &&
+      acctsR.status === 'fulfilled' &&
+      entriesR.status === 'fulfilled' &&
+      goalsR.status === 'fulfilled'
+    ) {
+      await saveReadCache(cacheKey, {
+        summary: sumR.value,
+        accounts: acctsR.value.accounts || [],
+        entries: entriesR.value.entries || [],
+        goals: goalsR.value,
+      }).catch(() => {});
+    }
+  }, [activeLedger, month, actionFilter, searchQuery, showToast]);
 
   useEffect(() => {
     loadLedgerData();
@@ -257,6 +278,7 @@ export function App() {
         onAuthenticated={(u, ls) => {
           setUser(u);
           setLedgers(ls);
+          saveReadCache('me', { user: u, ledgers: ls }).catch(() => {});
           if (ls.length > 0) {
             setActiveLedgerId(ls[0].id);
             localStorage.setItem('gf_active_ledger', ls[0].id);
@@ -288,6 +310,8 @@ export function App() {
             summary={summary}
             recentEntries={entries}
             month={month}
+            loadError={loadError}
+            onRetry={loadLedgerData}
             onChangeMonth={setMonth}
             onOpenAffordability={() => setAffordabilityOpen(true)}
             onOpenQuickAdd={() => setQuickAddOpen(true)}
