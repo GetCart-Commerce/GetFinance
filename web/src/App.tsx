@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   api,
   ApiError,
@@ -12,17 +12,27 @@ import {
 import { currentMonthISO } from './lib/format';
 import { clearOfflineStorage, flushOutbox, listOutbox, loadReadCache, saveReadCache } from './lib/offline';
 import { Layout, type TabKey } from './components/Layout';
-import { QuickAddSheet } from './components/QuickAddSheet';
-import { AffordabilitySheet } from './components/AffordabilitySheet';
 import { AuthPage } from './pages/AuthPage';
 import { HomePage } from './pages/HomePage';
-import { ActivityPage } from './pages/ActivityPage';
-import { GoalsPage } from './pages/GoalsPage';
-import { WalletsPage } from './pages/WalletsPage';
-import { SettingsPage } from './pages/SettingsPage';
+
+// Lazy-load secondary tabs and bottom sheets so initial JS bundle stays small and parses fast on mobile
+const ActivityPage = lazy(() => import('./pages/ActivityPage').then((m) => ({ default: m.ActivityPage })));
+const GoalsPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalsPage })));
+const WalletsPage = lazy(() => import('./pages/WalletsPage').then((m) => ({ default: m.WalletsPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const QuickAddSheet = lazy(() => import('./components/QuickAddSheet').then((m) => ({ default: m.QuickAddSheet })));
+const AffordabilitySheet = lazy(() => import('./components/AffordabilitySheet').then((m) => ({ default: m.AffordabilitySheet })));
+
+const TabFallback = (
+  <div className="space-y-4 animate-pulse">
+    <div className="h-28 rounded-3xl bg-slate-200 dark:bg-slate-800" />
+    <div className="h-44 rounded-3xl bg-slate-200 dark:bg-slate-800" />
+  </div>
+);
 
 export function App() {
-  const [booting, setBooting] = useState(true);
+  // Zero-wait boot: first-time/logged-out users see AuthPage on frame 1 instead of blocking on a spinner
+  const [booting, setBooting] = useState<boolean>(() => localStorage.getItem('gf_has_session') === '1');
   const [user, setUser] = useState<User | null>(null);
   const [ledgers, setLedgers] = useState<Ledger[]>([]);
   const [activeLedgerId, setActiveLedgerId] = useState<string>('');
@@ -48,6 +58,8 @@ export function App() {
     const params = new URLSearchParams(window.location.search);
     return params.get('invite');
   });
+
+  const skipInitialLedgerFetch = useRef(false);
 
   const [dark, setDark] = useState<boolean>(() => {
     const saved = localStorage.getItem('gf_theme');
@@ -78,14 +90,16 @@ export function App() {
   }, []);
 
   const loadSession = useCallback(async () => {
-    // Hydrate instantly from IndexedDB read cache if available
+    const savedLedger = localStorage.getItem('gf_active_ledger') || undefined;
+    const initMonth = currentMonthISO();
+
+    // Hydrate instantly from IndexedDB read cache if available (non-blocking if absent)
     const cached = await loadReadCache<{ user: User; ledgers: Ledger[] }>('me').catch(() => null);
     if (cached) {
       setUser(cached.user);
       setLedgers(cached.ledgers);
       if (cached.ledgers.length > 0) {
-        const saved = localStorage.getItem('gf_active_ledger');
-        const valid = cached.ledgers.find((l) => l.id === saved) || cached.ledgers[0];
+        const valid = cached.ledgers.find((l) => l.id === savedLedger) || cached.ledgers[0];
         setActiveLedgerId(valid.id);
       }
       setBooting(false);
@@ -97,17 +111,36 @@ export function App() {
     }
 
     try {
-      const me = await api.me();
+      // Single-RTT bootstrap: returns user, ledgers, active summary (with accounts), and recent entries together
+      const me = await api.me({ includeHome: true, month: initMonth, ledgerId: savedLedger });
       setUser(me.user);
       setLedgers(me.ledgers);
+      localStorage.setItem('gf_has_session', '1');
+      let chosenId = '';
       if (me.ledgers.length > 0) {
-        const saved = localStorage.getItem('gf_active_ledger');
-        const valid = me.ledgers.find((l) => l.id === saved) || me.ledgers[0];
+        const valid = me.ledgers.find((l) => l.id === savedLedger) || me.ledgers[0];
+        chosenId = valid.id;
         setActiveLedgerId(valid.id);
       }
-      await saveReadCache('me', me).catch(() => {});
-    } catch {
-      if (!cached) {
+      if (me.summary) {
+        skipInitialLedgerFetch.current = true;
+        setSummary(me.summary);
+        setAccounts(me.summary.accounts || []);
+        if (me.entries) setEntries(me.entries);
+        if (chosenId) {
+          saveReadCache(`ledger:${chosenId}:${initMonth}`, {
+            summary: me.summary,
+            accounts: me.summary.accounts || [],
+            entries: me.entries || [],
+          }).catch(() => {});
+        }
+      }
+      saveReadCache('me', { user: me.user, ledgers: me.ledgers }).catch(() => {});
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        localStorage.removeItem('gf_has_session');
+        setUser(null);
+      } else if (!cached) {
         setUser(null);
       }
     } finally {
@@ -141,42 +174,44 @@ export function App() {
 
   const loadLedgerData = useCallback(async () => {
     if (!activeLedger) return;
+    if (skipInitialLedgerFetch.current && !actionFilter && !searchQuery) {
+      skipInitialLedgerFetch.current = false;
+      return;
+    }
     const lid = activeLedger.id;
     const cacheKey = `ledger:${lid}:${month}`;
     setLoadError('');
 
-    // Hydrate instantly from IndexedDB read cache first
     const cached = await loadReadCache<{
       summary: LedgerSummary;
       accounts: Account[];
       entries: JournalEntry[];
-      goals: GoalsOverview;
     }>(cacheKey).catch(() => null);
 
     if (cached) {
       setSummary(cached.summary);
       setAccounts(cached.accounts);
       if (!actionFilter && !searchQuery) setEntries(cached.entries);
-      setGoalsOverview(cached.goals);
     }
 
     if (!navigator.onLine) return;
 
-    const [sumR, acctsR, entriesR, goalsR] = await Promise.allSettled([
+    // summary already contains accounts, cutting redundant API calls in half
+    const [sumR, entriesR] = await Promise.allSettled([
       api.getSummary(lid, month),
-      api.listAccounts(lid),
       api.listEntries(lid, { month, action: actionFilter || undefined, q: searchQuery || undefined }),
-      api.getGoals(lid),
     ]);
 
     if (sumR.status === 'fulfilled') {
       setSummary(sumR.value);
+      setAccounts(sumR.value.accounts || []);
     } else {
       const err = sumR.reason;
       if (err instanceof ApiError && err.status === 401) {
+        localStorage.removeItem('gf_has_session');
         setUser(null);
         setSummary(null);
-        showToast('Session cookie was not accepted. Make sure you are on https://getfinance.powerup.id and sign in again.');
+        showToast('Session expired. Please sign in again.');
         return;
       }
       if (!cached) {
@@ -184,23 +219,13 @@ export function App() {
       }
     }
 
-    if (acctsR.status === 'fulfilled') setAccounts(acctsR.value.accounts || []);
     if (entriesR.status === 'fulfilled') setEntries(entriesR.value.entries || []);
-    if (goalsR.status === 'fulfilled') setGoalsOverview(goalsR.value);
 
-    if (
-      !actionFilter &&
-      !searchQuery &&
-      sumR.status === 'fulfilled' &&
-      acctsR.status === 'fulfilled' &&
-      entriesR.status === 'fulfilled' &&
-      goalsR.status === 'fulfilled'
-    ) {
-      await saveReadCache(cacheKey, {
+    if (!actionFilter && !searchQuery && sumR.status === 'fulfilled' && entriesR.status === 'fulfilled') {
+      saveReadCache(cacheKey, {
         summary: sumR.value,
-        accounts: acctsR.value.accounts || [],
+        accounts: sumR.value.accounts || [],
         entries: entriesR.value.entries || [],
-        goals: goalsR.value,
       }).catch(() => {});
     }
   }, [activeLedger, month, actionFilter, searchQuery, showToast]);
@@ -208,6 +233,28 @@ export function App() {
   useEffect(() => {
     loadLedgerData();
   }, [loadLedgerData]);
+
+  // Lazily fetch Goals & KPR Stress Test only when user visits the Goals tab
+  const loadGoals = useCallback(async () => {
+    if (!activeLedger) return;
+    const gKey = `goals:${activeLedger.id}`;
+    const cached = await loadReadCache<GoalsOverview>(gKey).catch(() => null);
+    if (cached) setGoalsOverview(cached);
+    if (!navigator.onLine) return;
+    try {
+      const g = await api.getGoals(activeLedger.id);
+      setGoalsOverview(g);
+      saveReadCache(gKey, g).catch(() => {});
+    } catch {
+      // keep cached goals if offline
+    }
+  }, [activeLedger]);
+
+  useEffect(() => {
+    if (activeTab === 'goals' && activeLedger) {
+      loadGoals();
+    }
+  }, [activeTab, activeLedger, loadGoals]);
 
   const handleFlushOutbox = useCallback(async () => {
     if (!navigator.onLine) {
@@ -238,18 +285,21 @@ export function App() {
 
   const handleSelectLedger = (id: string) => {
     setActiveLedgerId(id);
+    setGoalsOverview(null);
     localStorage.setItem('gf_active_ledger', id);
   };
 
   const handleRefreshAll = async () => {
     await loadSession();
     await loadLedgerData();
+    if (activeTab === 'goals') await loadGoals();
   };
 
   const handleLogout = async () => {
     await api.logout().catch(() => {});
     await clearOfflineStorage().catch(() => {});
     localStorage.removeItem('gf_active_ledger');
+    localStorage.removeItem('gf_has_session');
     setUser(null);
     setLedgers([]);
     setSummary(null);
@@ -276,6 +326,7 @@ export function App() {
       <AuthPage
         pendingInviteToken={pendingInvite}
         onAuthenticated={(u, ls) => {
+          localStorage.setItem('gf_has_session', '1');
           setUser(u);
           setLedgers(ls);
           saveReadCache('me', { user: u, ledgers: ls }).catch(() => {});
@@ -320,67 +371,83 @@ export function App() {
         )}
 
         {activeTab === 'activity' && (
-          <ActivityPage
-            ledger={activeLedger}
-            entries={entries}
-            month={month}
-            actionFilter={actionFilter}
-            query={searchQuery}
-            onChangeMonth={setMonth}
-            onChangeAction={setActionFilter}
-            onChangeQuery={setSearchQuery}
-          />
+          <Suspense fallback={TabFallback}>
+            <ActivityPage
+              ledger={activeLedger}
+              entries={entries}
+              month={month}
+              actionFilter={actionFilter}
+              query={searchQuery}
+              onChangeMonth={setMonth}
+              onChangeAction={setActionFilter}
+              onChangeQuery={setSearchQuery}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'goals' && (
-          <GoalsPage ledger={activeLedger} overview={goalsOverview} onRefresh={loadLedgerData} />
+          <Suspense fallback={TabFallback}>
+            <GoalsPage ledger={activeLedger} overview={goalsOverview} onRefresh={loadGoals} />
+          </Suspense>
         )}
 
         {activeTab === 'wallets' && (
-          <WalletsPage
-            ledgers={ledgers}
-            activeLedger={activeLedger}
-            accounts={accounts}
-            onRefreshAll={handleRefreshAll}
-            onSelectLedger={handleSelectLedger}
-          />
+          <Suspense fallback={TabFallback}>
+            <WalletsPage
+              ledgers={ledgers}
+              activeLedger={activeLedger}
+              accounts={accounts}
+              onRefreshAll={handleRefreshAll}
+              onSelectLedger={handleSelectLedger}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'settings' && (
-          <SettingsPage
-            user={user}
-            ledgers={ledgers}
-            activeLedger={activeLedger}
-            onRefreshAll={handleRefreshAll}
-            onLogout={handleLogout}
-          />
+          <Suspense fallback={TabFallback}>
+            <SettingsPage
+              user={user}
+              ledgers={ledgers}
+              activeLedger={activeLedger}
+              onRefreshAll={handleRefreshAll}
+              onLogout={handleLogout}
+            />
+          </Suspense>
         )}
       </Layout>
 
-      <QuickAddSheet
-        open={quickAddOpen}
-        onClose={() => setQuickAddOpen(false)}
-        ledger={activeLedger}
-        accounts={accounts}
-        isOnline={isOnline}
-        onSuccess={(queuedOffline) => {
-          refreshOutboxCount();
-          if (queuedOffline) {
-            showToast('Saved to Offline Outbox. Will sync automatically when online.');
-          } else {
-            showToast('Entry recorded.');
-            loadLedgerData();
-          }
-        }}
-      />
+      {quickAddOpen && (
+        <Suspense fallback={null}>
+          <QuickAddSheet
+            open={quickAddOpen}
+            onClose={() => setQuickAddOpen(false)}
+            ledger={activeLedger}
+            accounts={accounts}
+            isOnline={isOnline}
+            onSuccess={(queuedOffline) => {
+              refreshOutboxCount();
+              if (queuedOffline) {
+                showToast('Saved to Offline Outbox. Will sync automatically when online.');
+              } else {
+                showToast('Entry recorded.');
+                loadLedgerData();
+              }
+            }}
+          />
+        </Suspense>
+      )}
 
-      <AffordabilitySheet
-        open={affordabilityOpen}
-        onClose={() => setAffordabilityOpen(false)}
-        ledger={activeLedger}
-        month={month}
-        accounts={accounts}
-      />
+      {affordabilityOpen && (
+        <Suspense fallback={null}>
+          <AffordabilitySheet
+            open={affordabilityOpen}
+            onClose={() => setAffordabilityOpen(false)}
+            ledger={activeLedger}
+            month={month}
+            accounts={accounts}
+          />
+        </Suspense>
+      )}
 
       {toast && (
         <div className="fixed bottom-24 md:bottom-6 right-4 left-4 md:left-auto z-50 md:max-w-sm bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold px-4 py-3 rounded-2xl shadow-xl text-center md:text-left">

@@ -263,7 +263,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   authProviders: () => request<{ email_password: boolean; google_oauth: boolean }>('/api/v1/auth/providers'),
-  me: () => request<{ user: User; ledgers: Ledger[] }>('/api/v1/auth/me'),
+  me: (opts?: { includeHome?: boolean; month?: string; ledgerId?: string }) => {
+    const qs = new URLSearchParams();
+    if (opts?.includeHome) qs.set('include_home', '1');
+    if (opts?.month) qs.set('month', opts.month);
+    if (opts?.ledgerId) qs.set('ledger_id', opts.ledgerId);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{ user: User; ledgers: Ledger[]; summary?: LedgerSummary; entries?: JournalEntry[] }>(`/api/v1/auth/me${suffix}`);
+  },
   register: (body: { email: string; name: string; password: string }) =>
     request<{ user: User; ledgers: Ledger[] }>('/api/v1/auth/register', { method: 'POST', body: JSON.stringify(body) }),
   login: (body: { email: string; password: string }) =>

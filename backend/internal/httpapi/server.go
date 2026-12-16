@@ -68,6 +68,7 @@ func (s *Server) Router() http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
+	r.Use(middleware.Compress(5))
 	r.Use(s.securityHeaders)
 
 	r.Get("/healthz", s.handleHealth)
@@ -470,7 +471,29 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ledgers = filterLedgersForAPIKey(ledgers, currentAPIKey(r))
-	writeJSON(w, http.StatusOK, map[string]any{"user": u, "ledgers": ledgers})
+	resp := map[string]any{"user": u, "ledgers": ledgers}
+
+	if r.URL.Query().Get("include_home") == "1" && len(ledgers) > 0 {
+		targetID := ledgers[0].ID
+		if reqID := r.URL.Query().Get("ledger_id"); reqID != "" {
+			if parsed, err := uuid.Parse(reqID); err == nil {
+				for _, l := range ledgers {
+					if l.ID == parsed {
+						targetID = parsed
+						break
+					}
+				}
+			}
+		}
+		month := r.URL.Query().Get("month")
+		if sum, err := s.ledgerSvc.GetSummary(r.Context(), targetID, u.ID, month); err == nil {
+			resp["summary"] = sum
+		}
+		if entries, err := s.ledgerSvc.ListJournalEntries(r.Context(), targetID, month, "", "", 50); err == nil {
+			resp["entries"] = entries
+		}
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) handleListLedgers(w http.ResponseWriter, r *http.Request) {
@@ -1096,6 +1119,14 @@ func (s *Server) serveSPA(w http.ResponseWriter, r *http.Request) {
 	clean := filepath.Clean(r.URL.Path)
 	fullPath := filepath.Join(s.cfg.StaticDir, clean)
 	if info, err := os.Stat(fullPath); err == nil && !info.IsDir() {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/assets/"):
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		case strings.HasSuffix(r.URL.Path, ".png") || strings.HasSuffix(r.URL.Path, ".svg") || strings.HasSuffix(r.URL.Path, ".ico"):
+			w.Header().Set("Cache-Control", "public, max-age=604800")
+		default:
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		http.ServeFile(w, r, fullPath)
 		return
 	}
@@ -1104,6 +1135,7 @@ func (s *Server) serveSPA(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, fmt.Sprintf("frontend build not found at %s", s.cfg.StaticDir))
 		return
 	}
+	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFile(w, r, indexPath)
 }
 
