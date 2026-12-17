@@ -465,6 +465,32 @@ func TestHoldingsInstrumentsAndRevalue(t *testing.T) {
 			t.Fatalf("expected funded=0 count=0 after clearing goal_id, got %+v", g)
 		}
 	}
+
+	// Link dstAsset to laptopGoal and confirm GET /entries?goal_id=... now includes dstAsset's untagged transaction
+	resp, raw = doJSON(t, c, "POST", api+"/goals", map[string]any{
+		"id":                 laptopGoal.ID,
+		"name":               "Laptop Fund",
+		"bucket_kind":        "custom",
+		"target_minor":       2000000000,
+		"expected_yield_bps": 0,
+		"risk_tier":          "low",
+		"vehicle_note":       "Savings",
+		"linked_account_ids": []string{dstAsset},
+	}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("link dstAsset to goal failed (%d): %s", resp.StatusCode, raw)
+	}
+	_, raw = doJSON(t, c, "GET", fmt.Sprintf("%s/entries?goal_id=%s", api, laptopGoal.ID), nil, nil)
+	_ = json.Unmarshal(raw, &goalEntries)
+	foundLinkedEntry := false
+	for _, e := range goalEntries.Entries {
+		if e.ID == taggedEntry.ID {
+			foundLinkedEntry = true
+		}
+	}
+	if !foundLinkedEntry {
+		t.Fatalf("expected linked account entry %s in GET /entries?goal_id=..., got %s", taggedEntry.ID, raw)
+	}
 }
 
 

@@ -291,7 +291,6 @@ func (s *Service) GetGoalsOverview(ctx context.Context, ledgerID uuid.UUID) (Goa
 			g.FundedMinor += balByID[aid]
 		}
 		tagged := taggedByGoal[g.ID]
-		g.TaggedEntriesCount = len(tagged)
 		for _, te := range tagged {
 			touchesLinked := false
 			for _, aid := range te.accountIDs {
@@ -309,6 +308,15 @@ func (s *Service) GetGoalsOverview(ctx context.Context, ledgerID uuid.UUID) (Goa
 				g.FundedMinor += te.amount
 			}
 		}
+		var txCount int
+		_ = s.pool.QueryRow(ctx, `
+			SELECT COUNT(DISTINCT je.id)
+			FROM journal_entries je
+			LEFT JOIN journal_lines jl ON jl.entry_id = je.id
+			WHERE je.ledger_id = $1
+			  AND (je.goal_id = $2 OR jl.account_id = ANY($3))
+		`, ledgerID, g.ID, g.LinkedAccountIDs).Scan(&txCount)
+		g.TaggedEntriesCount = txCount
 		if g.TargetMinor > g.FundedMinor {
 			g.RemainingMinor = g.TargetMinor - g.FundedMinor
 		}

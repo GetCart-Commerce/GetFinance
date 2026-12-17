@@ -926,7 +926,15 @@ func (s *Service) ListJournalEntries(ctx context.Context, ledgerID uuid.UUID, mo
 		idx++
 	}
 	if goalID != nil && *goalID != uuid.Nil {
-		query += fmt.Sprintf(" AND je.goal_id = $%d", idx)
+		query += fmt.Sprintf(` AND (
+			je.goal_id = $%d
+			OR EXISTS (
+				SELECT 1
+				FROM journal_lines jl
+				JOIN goals g2 ON g2.id = $%d AND g2.ledger_id = $1
+				WHERE jl.entry_id = je.id AND jl.account_id = ANY(g2.linked_account_ids)
+			)
+		)`, idx, idx)
 		args = append(args, *goalID)
 		idx++
 	}

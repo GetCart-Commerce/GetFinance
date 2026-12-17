@@ -268,7 +268,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                     <span>
                       {(g.tagged_entries_count ?? 0) > 0
-                        ? `${g.tagged_entries_count} tagged ${g.tagged_entries_count === 1 ? 'transaction' : 'transactions'}`
+                        ? `${g.tagged_entries_count} ${g.tagged_entries_count === 1 ? 'transaction' : 'transactions'}`
                         : 'View transactions'}
                     </span>
                     <ChevronRight className="w-3.5 h-3.5" />
