@@ -56,6 +56,7 @@ func TestCompleteWithToolsOpenAIGeminiAnthropic(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	var seenEchoSig string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
@@ -76,11 +77,28 @@ func TestCompleteWithToolsOpenAIGeminiAnthropic(t *testing.T) {
 				}},
 			})
 		case strings.Contains(r.URL.Path, ":generateContent"):
+			var reqBody struct {
+				Contents []struct {
+					Role  string `json:"role"`
+					Parts []struct {
+						ThoughtSignature string `json:"thoughtSignature"`
+					} `json:"parts"`
+				} `json:"contents"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&reqBody)
+			for _, c := range reqBody.Contents {
+				for _, p := range c.Parts {
+					if p.ThoughtSignature != "" {
+						seenEchoSig = p.ThoughtSignature
+					}
+				}
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"candidates": []map[string]any{{
 					"finishReason": "STOP",
 					"content": map[string]any{
 						"parts": []map[string]any{{
+							"thoughtSignature": "sig_xyz_123",
 							"functionCall": map[string]any{
 								"name": "list_accounts",
 								"args": map[string]any{},
@@ -127,6 +145,22 @@ func TestCompleteWithToolsOpenAIGeminiAnthropic(t *testing.T) {
 		}
 		if len(comp.ToolCalls) != 1 || comp.ToolCalls[0].Name != "list_accounts" {
 			t.Fatalf("%s unexpected tool calls: %+v", prov, comp.ToolCalls)
+		}
+		if prov == "gemini" {
+			if comp.ToolCalls[0].ThoughtSignature != "sig_xyz_123" {
+				t.Fatalf("expected gemini thoughtSignature preserved, got %q", comp.ToolCalls[0].ThoughtSignature)
+			}
+			turn2 := []ai.ChatMessage{
+				{Role: "user", Content: "List my accounts"},
+				{Role: "assistant", ToolCalls: comp.ToolCalls},
+				{Role: "tool", ToolCallID: comp.ToolCalls[0].ID, ToolName: "list_accounts", Content: `{"accounts":[]}`},
+			}
+			if _, err := aiSvc.CompleteWithTools(ctx, user.ID, "system", turn2, tools); err != nil {
+				t.Fatalf("gemini turn2 failed: %v", err)
+			}
+			if seenEchoSig != "sig_xyz_123" {
+				t.Fatalf("expected thoughtSignature echoed back to Gemini, got %q", seenEchoSig)
+			}
 		}
 	}
 }

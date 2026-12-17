@@ -32,8 +32,10 @@ const (
 	defaultMailbox       = "INBOX"
 	defaultGmailAPIBase  = "https://gmail.googleapis.com/gmail/v1/users/me"
 	defaultGoogleToken   = "https://oauth2.googleapis.com/token"
-	defaultGoogleUserInf = "https://www.googleapis.com/oauth2/v3/userinfo"
-	maxEmailBodyBytes    = 4096
+	defaultGoogleUserInf   = "https://www.googleapis.com/oauth2/v3/userinfo"
+	maxEmailBodyBytes      = 4096
+	maxBatchEmailBodyBytes = 2048
+	maxBatchReadCount      = 15
 )
 
 type GmailConfig struct {
@@ -97,7 +99,7 @@ func (g *GmailProvider) Metadata() ProviderMeta {
 			"Read compact plain-text email bodies",
 			"Strictly read-only (IMAP EXAMINE / gmail.readonly)",
 		},
-		Tools: []string{"gmail_search_emails", "gmail_read_email"},
+		Tools: []string{"gmail_search_emails", "gmail_read_emails", "gmail_read_email"},
 		AuthMethods: []AuthMethodMeta{
 			{
 				AuthType:    "app_password",
@@ -128,13 +130,13 @@ func (g *GmailProvider) Tools() []ToolDef {
 	return []ToolDef{
 		{
 			Name:        "gmail_search_emails",
-			Description: "Search connected Gmail messages in an optional ISO-8601 time range. Returns compact metadata (message_id, date, from, subject, snippet).",
+			Description: "Search connected Gmail messages in an optional ISO-8601 time range. Returns compact metadata (message_id, date, from, subject, snippet). For windows <= 14 days, pass query=\"\" with after_iso/before_iso and max_results=50 so no bank or e-wallet sender is missed.",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"query": map[string]any{
 						"type":        "string",
-						"description": "Search query (supports keywords, OR, from:, subject:, e.g. 'BCA OR GoPay OR OVO OR DANA OR CIMB').",
+						"description": "Optional search filter (supports keywords, OR, AND, parentheses, from:, subject:, -negation). Leave empty \"\" to list all messages in the date range.",
 					},
 					"after_iso": map[string]any{
 						"type":        "string",
@@ -156,8 +158,27 @@ func (g *GmailProvider) Tools() []ToolDef {
 			},
 		},
 		{
+			Name:        "gmail_read_emails",
+			Description: "Batch-read up to 15 emails in ONE call (preferred over calling gmail_read_email repeatedly). Returns compact plain-text bodies stripped of HTML/CSS noise.",
+			Parameters: map[string]any{
+				"type":     "object",
+				"required": []string{"message_ids"},
+				"properties": map[string]any{
+					"message_ids": map[string]any{
+						"type":        "array",
+						"items":       map[string]any{"type": "string"},
+						"description": "List of up to 15 message_ids returned by gmail_search_emails.",
+					},
+					"connection_id": map[string]any{
+						"type":        "string",
+						"description": "Optional specific Gmail connection UUID if multiple Gmail accounts are connected.",
+					},
+				},
+			},
+		},
+		{
 			Name:        "gmail_read_email",
-			Description: "Read a single email by message_id and return plain text stripped of HTML/CSS noise (capped at 4 KB).",
+			Description: "Read a single email by message_id and return plain text stripped of HTML/CSS noise (capped at 4 KB). Prefer gmail_read_emails when reading 2 or more emails.",
 			Parameters: map[string]any{
 				"type":     "object",
 				"required": []string{"message_id"},
@@ -394,19 +415,61 @@ func (g *GmailProvider) ExecuteTool(ctx context.Context, creds Credentials, tool
 			beforeT = &t
 		}
 		var emails []EmailSummary
+		var totalInWindow int
 		var err error
 		switch creds.AuthType {
 		case "app_password":
-			emails, err = g.imapSearchEmails(ctx, creds, a.Query, afterT, beforeT, a.MaxResults)
+			emails, totalInWindow, err = g.imapSearchEmails(ctx, creds, a.Query, afterT, beforeT, a.MaxResults)
 		case "oauth2":
 			emails, err = g.oauthSearchEmails(ctx, creds, a.Query, afterT, beforeT, a.MaxResults)
+			totalInWindow = len(emails)
 		default:
 			return nil, fmt.Errorf("unsupported gmail auth_type %q", creds.AuthType)
 		}
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"emails": emails, "count": len(emails)}, nil
+		res := map[string]any{
+			"emails":          emails,
+			"count":           len(emails),
+			"total_in_window": totalInWindow,
+		}
+		if len(emails) == 0 && totalInWindow > 0 && strings.TrimSpace(a.Query) != "" {
+			res["hint"] = fmt.Sprintf("Query matched 0 of %d emails in this date range. Retry once with query=\"\" to inspect recent subjects and senders directly.", totalInWindow)
+		}
+		return res, nil
+
+	case "gmail_read_emails":
+		var a struct {
+			MessageIDs []string `json:"message_ids"`
+		}
+		if err := json.Unmarshal(args, &a); err != nil {
+			return nil, fmt.Errorf("invalid arguments: %w", err)
+		}
+		seen := make(map[string]bool, len(a.MessageIDs))
+		ids := make([]string, 0, maxBatchReadCount)
+		for _, raw := range a.MessageIDs {
+			id := strings.TrimSpace(raw)
+			if id == "" || seen[id] {
+				continue
+			}
+			seen[id] = true
+			ids = append(ids, id)
+			if len(ids) >= maxBatchReadCount {
+				break
+			}
+		}
+		if len(ids) == 0 {
+			return nil, errors.New("message_ids must contain at least 1 message_id")
+		}
+		switch creds.AuthType {
+		case "app_password":
+			return g.imapReadEmails(ctx, creds, ids)
+		case "oauth2":
+			return g.oauthReadEmails(ctx, creds, ids)
+		default:
+			return nil, fmt.Errorf("unsupported gmail auth_type %q", creds.AuthType)
+		}
 
 	case "gmail_read_email":
 		var a struct {
@@ -419,7 +482,7 @@ func (g *GmailProvider) ExecuteTool(ctx context.Context, creds Credentials, tool
 		case "app_password":
 			return g.imapReadEmail(ctx, creds, strings.TrimSpace(a.MessageID))
 		case "oauth2":
-			return g.oauthReadEmail(ctx, creds, strings.TrimSpace(a.MessageID))
+			return g.oauthReadEmail(ctx, creds, strings.TrimSpace(a.MessageID), maxEmailBodyBytes)
 		default:
 			return nil, fmt.Errorf("unsupported gmail auth_type %q", creds.AuthType)
 		}
@@ -472,13 +535,13 @@ func (g *GmailProvider) dialAndExamine(creds Credentials) (*imapclient.Client, e
 	return c, nil
 }
 
-func (g *GmailProvider) imapSearchEmails(ctx context.Context, creds Credentials, query string, afterT, beforeT *time.Time, maxResults int) ([]EmailSummary, error) {
+func (g *GmailProvider) imapSearchEmails(ctx context.Context, creds Credentials, query string, afterT, beforeT *time.Time, maxResults int) ([]EmailSummary, int, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	c, err := g.dialAndExamine(creds)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer func() {
 		_ = c.Logout().Wait()
@@ -498,11 +561,11 @@ func (g *GmailProvider) imapSearchEmails(ctx context.Context, creds Credentials,
 
 	searchData, err := c.UIDSearch(criteria, nil).Wait()
 	if err != nil {
-		return nil, fmt.Errorf("imap uid search failed: %w", err)
+		return nil, 0, fmt.Errorf("imap uid search failed: %w", err)
 	}
 	uids := searchData.AllUIDs()
 	if len(uids) == 0 {
-		return []EmailSummary{}, nil
+		return []EmailSummary{}, 0, nil
 	}
 	sort.Slice(uids, func(i, j int) bool { return uids[i] > uids[j] })
 	if len(uids) > 200 {
@@ -517,7 +580,7 @@ func (g *GmailProvider) imapSearchEmails(ctx context.Context, creds Credentials,
 		InternalDate: true,
 	}).Collect()
 	if err != nil {
-		return nil, fmt.Errorf("imap fetch headers failed: %w", err)
+		return nil, 0, fmt.Errorf("imap fetch headers failed: %w", err)
 	}
 
 	// Sort newest first
@@ -530,6 +593,7 @@ func (g *GmailProvider) imapSearchEmails(ctx context.Context, creds Credentials,
 		return msgs[i].UID > msgs[j].UID
 	})
 
+	totalInWindow := 0
 	out := make([]EmailSummary, 0, maxResults)
 	for _, m := range msgs {
 		ts := msgTimestamp(m)
@@ -539,6 +603,7 @@ func (g *GmailProvider) imapSearchEmails(ctx context.Context, creds Credentials,
 		if beforeT != nil && ts.After(*beforeT) {
 			continue
 		}
+		totalInWindow++
 		from := ""
 		subject := ""
 		if m.Envelope != nil {
@@ -555,18 +620,17 @@ func (g *GmailProvider) imapSearchEmails(ctx context.Context, creds Credentials,
 		if !MatchesEmailQuery(query, from, subject, "") {
 			continue
 		}
-		out = append(out, EmailSummary{
-			MessageID: fmt.Sprintf("uid-%d", m.UID),
-			Date:      ts.UTC().Format(time.RFC3339),
-			From:      from,
-			Subject:   subject,
-			Snippet:   subject,
-		})
-		if len(out) >= maxResults {
-			break
+		if len(out) < maxResults {
+			out = append(out, EmailSummary{
+				MessageID: fmt.Sprintf("uid-%d", m.UID),
+				Date:      ts.UTC().Format(time.RFC3339),
+				From:      from,
+				Subject:   subject,
+				Snippet:   subject,
+			})
 		}
 	}
-	return out, nil
+	return out, totalInWindow, nil
 }
 
 func msgTimestamp(m *imapclient.FetchMessageBuffer) time.Time {
@@ -583,10 +647,9 @@ func (g *GmailProvider) imapReadEmail(ctx context.Context, creds Credentials, me
 	if err := ctx.Err(); err != nil {
 		return EmailDetail{}, err
 	}
-	rawUID := strings.TrimPrefix(messageID, "uid-")
-	uidNum, err := strconv.ParseUint(rawUID, 10, 32)
-	if err != nil || uidNum == 0 {
-		return EmailDetail{}, fmt.Errorf("invalid IMAP message_id %q (expected uid-<number>)", messageID)
+	uid, err := parseIMAPUID(messageID)
+	if err != nil {
+		return EmailDetail{}, err
 	}
 	c, err := g.dialAndExamine(creds)
 	if err != nil {
@@ -599,7 +662,7 @@ func (g *GmailProvider) imapReadEmail(ctx context.Context, creds Credentials, me
 
 	bodySec := imap.FetchItemBodySection{Peek: true}
 	var uidSet imap.UIDSet
-	uidSet.AddNum(imap.UID(uidNum))
+	uidSet.AddNum(uid)
 	msgs, err := c.Fetch(uidSet, &imap.FetchOptions{
 		UID:          true,
 		Envelope:     true,
@@ -612,11 +675,90 @@ func (g *GmailProvider) imapReadEmail(ctx context.Context, creds Credentials, me
 	if len(msgs) == 0 {
 		return EmailDetail{}, fmt.Errorf("message %q not found", messageID)
 	}
-	m := msgs[0]
-	rawBytes := m.FindBodySection(&bodySec)
+	return decodeFetchedIMAPMessage(msgs[0], &bodySec, messageID, maxEmailBodyBytes), nil
+}
+
+func (g *GmailProvider) imapReadEmails(ctx context.Context, creds Credentials, messageIDs []string) (map[string]any, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	var errs []string
+	var uidSet imap.UIDSet
+	orderedIDs := make([]string, 0, len(messageIDs))
+	uidToID := make(map[imap.UID]string, len(messageIDs))
+	for _, msgID := range messageIDs {
+		uid, err := parseIMAPUID(msgID)
+		if err != nil {
+			errs = append(errs, err.Error())
+			continue
+		}
+		uidSet.AddNum(uid)
+		orderedIDs = append(orderedIDs, msgID)
+		uidToID[uid] = msgID
+	}
+	if len(orderedIDs) == 0 {
+		return nil, errors.New(strings.Join(errs, "; "))
+	}
+
+	c, err := g.dialAndExamine(creds)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		_ = c.Logout().Wait()
+		_ = c.Close()
+	}()
+
+	bodySec := imap.FetchItemBodySection{Peek: true}
+	msgs, err := c.Fetch(uidSet, &imap.FetchOptions{
+		UID:          true,
+		Envelope:     true,
+		InternalDate: true,
+		BodySection:  []*imap.FetchItemBodySection{&bodySec},
+	}).Collect()
+	if err != nil {
+		return nil, fmt.Errorf("imap batch fetch failed: %w", err)
+	}
+
+	byUID := make(map[imap.UID]*imapclient.FetchMessageBuffer, len(msgs))
+	for _, m := range msgs {
+		byUID[m.UID] = m
+	}
+
+	details := make([]EmailDetail, 0, len(msgs))
+	for _, msgID := range orderedIDs {
+		uid, _ := parseIMAPUID(msgID)
+		m, ok := byUID[uid]
+		if !ok {
+			errs = append(errs, fmt.Sprintf("message %q not found", msgID))
+			continue
+		}
+		details = append(details, decodeFetchedIMAPMessage(m, &bodySec, msgID, maxBatchEmailBodyBytes))
+	}
+
+	res := map[string]any{
+		"emails": details,
+		"count":  len(details),
+	}
+	if len(errs) > 0 {
+		res["errors"] = errs
+	}
+	return res, nil
+}
+
+func parseIMAPUID(messageID string) (imap.UID, error) {
+	rawUID := strings.TrimPrefix(strings.TrimSpace(messageID), "uid-")
+	uidNum, err := strconv.ParseUint(rawUID, 10, 32)
+	if err != nil || uidNum == 0 {
+		return 0, fmt.Errorf("invalid IMAP message_id %q (expected uid-<number>)", messageID)
+	}
+	return imap.UID(uidNum), nil
+}
+
+func decodeFetchedIMAPMessage(m *imapclient.FetchMessageBuffer, bodySec *imap.FetchItemBodySection, messageID string, maxBytes int) EmailDetail {
+	rawBytes := m.FindBodySection(bodySec)
 	parsed, err := ParseRFC822Email(rawBytes)
 	if err != nil {
-		// Fall back to envelope + raw string
 		from, subject := "", ""
 		if m.Envelope != nil {
 			subject = m.Envelope.Subject
@@ -624,7 +766,7 @@ func (g *GmailProvider) imapReadEmail(ctx context.Context, creds Credentials, me
 				from = m.Envelope.From[0].Addr()
 			}
 		}
-		text, trunc := TruncateUTF8(StripHTML(string(rawBytes)), maxEmailBodyBytes)
+		text, trunc := TruncateUTF8(StripHTML(string(rawBytes)), maxBytes)
 		return EmailDetail{
 			MessageID: messageID,
 			Date:      msgTimestamp(m).UTC().Format(time.RFC3339),
@@ -632,13 +774,18 @@ func (g *GmailProvider) imapReadEmail(ctx context.Context, creds Credentials, me
 			Subject:   subject,
 			BodyText:  text,
 			Truncated: trunc,
-		}, nil
+		}
 	}
 	parsed.MessageID = messageID
 	if parsed.Date == "" {
 		parsed.Date = msgTimestamp(m).UTC().Format(time.RFC3339)
 	}
-	return parsed, nil
+	if maxBytes > 0 && len(parsed.BodyText) > maxBytes {
+		text, trunc := TruncateUTF8(parsed.BodyText, maxBytes)
+		parsed.BodyText = text
+		parsed.Truncated = trunc || parsed.Truncated
+	}
+	return parsed
 }
 
 // --- Gmail OAuth2 REST API (gmail.readonly) ---
@@ -811,9 +958,12 @@ type gmailPayloadPart struct {
 	Parts []gmailPayloadPart `json:"parts"`
 }
 
-func (g *GmailProvider) oauthReadEmail(ctx context.Context, creds Credentials, messageID string) (EmailDetail, error) {
+func (g *GmailProvider) oauthReadEmail(ctx context.Context, creds Credentials, messageID string, maxBytes int) (EmailDetail, error) {
 	if strings.TrimSpace(creds.AccessToken) == "" {
 		return EmailDetail{}, errors.New("missing gmail oauth2 access_token")
+	}
+	if maxBytes <= 0 {
+		maxBytes = maxEmailBodyBytes
 	}
 	var msgResp struct {
 		ID           string           `json:"id"`
@@ -852,7 +1002,7 @@ func (g *GmailProvider) oauthReadEmail(ctx context.Context, creds Credentials, m
 	if chosen == "" {
 		chosen = html.UnescapeString(msgResp.Snippet)
 	}
-	bodyText, trunc := TruncateUTF8(chosen, maxEmailBodyBytes)
+	bodyText, trunc := TruncateUTF8(chosen, maxBytes)
 	return EmailDetail{
 		MessageID: msgResp.ID,
 		Date:      isoDate,
@@ -862,6 +1012,27 @@ func (g *GmailProvider) oauthReadEmail(ctx context.Context, creds Credentials, m
 		BodyText:  bodyText,
 		Truncated: trunc,
 	}, nil
+}
+
+func (g *GmailProvider) oauthReadEmails(ctx context.Context, creds Credentials, messageIDs []string) (map[string]any, error) {
+	details := make([]EmailDetail, 0, len(messageIDs))
+	var errs []string
+	for _, id := range messageIDs {
+		d, err := g.oauthReadEmail(ctx, creds, id, maxBatchEmailBodyBytes)
+		if err != nil {
+			errs = append(errs, fmt.Sprintf("%s: %v", id, err))
+			continue
+		}
+		details = append(details, d)
+	}
+	res := map[string]any{
+		"emails": details,
+		"count":  len(details),
+	}
+	if len(errs) > 0 {
+		res["errors"] = errs
+	}
+	return res, nil
 }
 
 func extractGmailPayloadText(p gmailPayloadPart) (plain string, htmlText string) {
@@ -1059,95 +1230,315 @@ func parseFlexibleTime(raw string, endOfDay bool) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("expected RFC3339 or YYYY-MM-DD, got %q", raw)
 }
 
-// MatchesEmailQuery evaluates Gmail-style query tokens (OR, from:, subject:, quoted phrases) against email fields.
+// MatchesEmailQuery evaluates Gmail-style boolean queries (OR, AND, parentheses, from:, subject:, -negation, quotes)
+// while ignoring non-text Gmail operators (after:, before:, newer_than:, in:, is:, label:, category:, has:, filename:).
 func MatchesEmailQuery(query, from, subject, snippet string) bool {
 	q := strings.TrimSpace(query)
 	if q == "" {
 		return true
 	}
-	q = strings.TrimPrefix(strings.TrimSuffix(q, ")"), "(")
-	orGroups := splitOutsideQuotes(q, " OR ")
-	fromLow := strings.ToLower(from)
-	subjLow := strings.ToLower(subject)
-	allLow := strings.ToLower(from + " " + subject + " " + snippet)
-
-	for _, grp := range orGroups {
-		tokens := tokenizeQuery(grp)
-		if len(tokens) == 0 {
-			continue
-		}
-		matchedAll := true
-		for _, tok := range tokens {
-			low := strings.ToLower(strings.Trim(tok, `"`))
-			if low == "" {
-				continue
-			}
-			switch {
-			case strings.HasPrefix(low, "from:"):
-				needle := strings.TrimPrefix(low, "from:")
-				if !strings.Contains(fromLow, needle) {
-					matchedAll = false
-				}
-			case strings.HasPrefix(low, "subject:"):
-				needle := strings.TrimPrefix(low, "subject:")
-				if !strings.Contains(subjLow, needle) {
-					matchedAll = false
-				}
-			default:
-				if !strings.Contains(allLow, low) {
-					matchedAll = false
-				}
-			}
-			if !matchedAll {
-				break
-			}
-		}
-		if matchedAll {
-			return true
-		}
+	tokens := lexGmailQuery(q)
+	if len(tokens) == 0 {
+		return true
 	}
-	return false
+	p := &gmailQueryParser{tokens: tokens}
+	node := p.parseOr()
+	if node == nil {
+		return true
+	}
+	return node.eval("", strings.ToLower(from), strings.ToLower(subject), strings.ToLower(from+" "+subject+" "+snippet))
 }
 
-func splitOutsideQuotes(s, sep string) []string {
-	var parts []string
-	inQuote := false
-	last := 0
-	for i := 0; i < len(s); i++ {
-		if s[i] == '"' {
-			inQuote = !inQuote
-		}
-		if !inQuote && i+len(sep) <= len(s) && s[i:i+len(sep)] == sep {
-			parts = append(parts, s[last:i])
-			last = i + len(sep)
-			i += len(sep) - 1
-		}
-	}
-	parts = append(parts, s[last:])
-	return parts
+type qTokKind int
+
+const (
+	qTokWord qTokKind = iota
+	qTokQuoted
+	qTokLParen
+	qTokRParen
+	qTokLBrace
+	qTokRBrace
+	qTokOR
+	qTokAND
+	qTokMinus
+)
+
+type qToken struct {
+	kind qTokKind
+	val  string
 }
 
-func tokenizeQuery(s string) []string {
-	var out []string
-	var cur strings.Builder
-	inQuote := false
-	for i := 0; i < len(s); i++ {
+func lexGmailQuery(s string) []qToken {
+	var out []qToken
+	i := 0
+	for i < len(s) {
 		ch := s[i]
-		if ch == '"' {
-			inQuote = !inQuote
+		if ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' {
+			i++
 			continue
 		}
-		if !inQuote && (ch == ' ' || ch == '\t' || ch == '(' || ch == ')') {
-			if cur.Len() > 0 {
-				out = append(out, cur.String())
-				cur.Reset()
+		switch ch {
+		case '(':
+			out = append(out, qToken{kind: qTokLParen, val: "("})
+			i++
+		case ')':
+			out = append(out, qToken{kind: qTokRParen, val: ")"})
+			i++
+		case '{':
+			out = append(out, qToken{kind: qTokLBrace, val: "{"})
+			i++
+		case '}':
+			out = append(out, qToken{kind: qTokRBrace, val: "}"})
+			i++
+		case '"':
+			i++
+			start := i
+			for i < len(s) && s[i] != '"' {
+				i++
 			}
-			continue
+			out = append(out, qToken{kind: qTokQuoted, val: s[start:i]})
+			if i < len(s) && s[i] == '"' {
+				i++
+			}
+		case '-':
+			out = append(out, qToken{kind: qTokMinus, val: "-"})
+			i++
+		default:
+			start := i
+			for i < len(s) {
+				c := s[i]
+				if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '(' || c == ')' || c == '{' || c == '}' || c == '"' {
+					break
+				}
+				i++
+				if c == ':' {
+					// Stop at colon so `from:(a OR b)` and `from:"Bank BCA"` split cleanly into prefix + operand.
+					break
+				}
+			}
+			word := s[start:i]
+			switch {
+			case word == "OR" || strings.EqualFold(word, "OR"):
+				out = append(out, qToken{kind: qTokOR, val: word})
+			case word == "AND" || strings.EqualFold(word, "AND"):
+				out = append(out, qToken{kind: qTokAND, val: word})
+			default:
+				out = append(out, qToken{kind: qTokWord, val: word})
+			}
 		}
-		cur.WriteByte(ch)
-	}
-	if cur.Len() > 0 {
-		out = append(out, cur.String())
 	}
 	return out
+}
+
+type qNodeKind int
+
+const (
+	qNodeTrue qNodeKind = iota
+	qNodeTerm
+	qNodeAnd
+	qNodeOr
+	qNodeNot
+	qNodeScope
+)
+
+type queryNode struct {
+	kind  qNodeKind
+	text  string
+	scope string
+	left  *queryNode
+	right *queryNode
+}
+
+func (n *queryNode) eval(inheritedScope, fromLow, subjLow, allLow string) bool {
+	if n == nil {
+		return true
+	}
+	switch n.kind {
+	case qNodeTrue:
+		return true
+	case qNodeNot:
+		return !n.left.eval(inheritedScope, fromLow, subjLow, allLow)
+	case qNodeAnd:
+		return n.left.eval(inheritedScope, fromLow, subjLow, allLow) && n.right.eval(inheritedScope, fromLow, subjLow, allLow)
+	case qNodeOr:
+		return n.left.eval(inheritedScope, fromLow, subjLow, allLow) || n.right.eval(inheritedScope, fromLow, subjLow, allLow)
+	case qNodeScope:
+		return n.left.eval(n.scope, fromLow, subjLow, allLow)
+	case qNodeTerm:
+		needle := strings.ToLower(strings.TrimSpace(n.text))
+		if needle == "" {
+			return true
+		}
+		switch inheritedScope {
+		case "from":
+			return strings.Contains(fromLow, needle)
+		case "subject":
+			return strings.Contains(subjLow, needle)
+		default:
+			return strings.Contains(allLow, needle)
+		}
+	default:
+		return true
+	}
+}
+
+type gmailQueryParser struct {
+	tokens []qToken
+	pos    int
+}
+
+func (p *gmailQueryParser) peek() (qToken, bool) {
+	if p.pos >= len(p.tokens) {
+		return qToken{}, false
+	}
+	return p.tokens[p.pos], true
+}
+
+func (p *gmailQueryParser) next() (qToken, bool) {
+	if p.pos >= len(p.tokens) {
+		return qToken{}, false
+	}
+	t := p.tokens[p.pos]
+	p.pos++
+	return t, true
+}
+
+func isIgnoredGmailOperator(prefix string) bool {
+	switch strings.ToLower(prefix) {
+	case "after:", "before:", "newer_than:", "older_than:", "in:", "is:", "label:", "category:", "has:", "filename:", "to:", "cc:", "bcc:", "deliveredto:", "list:", "size:", "larger:", "smaller:":
+		return true
+	default:
+		return false
+	}
+}
+
+func (p *gmailQueryParser) parseOr() *queryNode {
+	left := p.parseAnd()
+	for {
+		tok, ok := p.peek()
+		if !ok || tok.kind != qTokOR {
+			break
+		}
+		p.next()
+		right := p.parseAnd()
+		if right == nil {
+			break
+		}
+		if left == nil {
+			left = right
+		} else {
+			left = &queryNode{kind: qNodeOr, left: left, right: right}
+		}
+	}
+	return left
+}
+
+func (p *gmailQueryParser) parseAnd() *queryNode {
+	var left *queryNode
+	for {
+		tok, ok := p.peek()
+		if !ok || tok.kind == qTokRParen || tok.kind == qTokRBrace || tok.kind == qTokOR {
+			break
+		}
+		if tok.kind == qTokAND {
+			p.next()
+			continue
+		}
+		right := p.parseFactor()
+		if right == nil {
+			break
+		}
+		if left == nil {
+			left = right
+		} else {
+			left = &queryNode{kind: qNodeAnd, left: left, right: right}
+		}
+	}
+	return left
+}
+
+func (p *gmailQueryParser) parseBraceOr() *queryNode {
+	var left *queryNode
+	for {
+		tok, ok := p.peek()
+		if !ok || tok.kind == qTokRBrace {
+			break
+		}
+		if tok.kind == qTokOR || tok.kind == qTokAND {
+			p.next()
+			continue
+		}
+		right := p.parseFactor()
+		if right == nil {
+			break
+		}
+		if left == nil {
+			left = right
+		} else {
+			left = &queryNode{kind: qNodeOr, left: left, right: right}
+		}
+	}
+	return left
+}
+
+func (p *gmailQueryParser) parseFactor() *queryNode {
+	tok, ok := p.peek()
+	if !ok {
+		return nil
+	}
+	if tok.kind == qTokMinus {
+		p.next()
+		sub := p.parseFactor()
+		if sub == nil || sub.kind == qNodeTrue {
+			return &queryNode{kind: qNodeTrue}
+		}
+		return &queryNode{kind: qNodeNot, left: sub}
+	}
+	if tok.kind == qTokLParen {
+		p.next()
+		inner := p.parseOr()
+		if closeTok, ok := p.peek(); ok && closeTok.kind == qTokRParen {
+			p.next()
+		}
+		if inner == nil {
+			return &queryNode{kind: qNodeTrue}
+		}
+		return inner
+	}
+	if tok.kind == qTokLBrace {
+		p.next()
+		inner := p.parseBraceOr()
+		if closeTok, ok := p.peek(); ok && closeTok.kind == qTokRBrace {
+			p.next()
+		}
+		if inner == nil {
+			return &queryNode{kind: qNodeTrue}
+		}
+		return inner
+	}
+	if tok.kind == qTokQuoted {
+		p.next()
+		return &queryNode{kind: qNodeTerm, text: tok.val}
+	}
+	if tok.kind == qTokWord {
+		p.next()
+		low := strings.ToLower(tok.val)
+		if isIgnoredGmailOperator(low) {
+			if nextTok, ok := p.peek(); ok && nextTok.kind != qTokRParen && nextTok.kind != qTokRBrace && nextTok.kind != qTokOR && nextTok.kind != qTokAND {
+				_ = p.parseFactor()
+			}
+			return &queryNode{kind: qNodeTrue}
+		}
+		if low == "from:" || low == "subject:" {
+			scope := strings.TrimSuffix(low, ":")
+			sub := p.parseFactor()
+			if sub == nil {
+				return &queryNode{kind: qNodeTrue}
+			}
+			return &queryNode{kind: qNodeScope, scope: scope, left: sub}
+		}
+		return &queryNode{kind: qNodeTerm, text: tok.val}
+	}
+	p.next()
+	return &queryNode{kind: qNodeTrue}
 }

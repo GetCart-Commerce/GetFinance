@@ -362,8 +362,8 @@ func (s *Service) executeLoop(ctx context.Context, rc *runContext, msgs []ai.Cha
 			} else {
 				b, _ := json.Marshal(out)
 				resultStr = string(b)
-				if len(resultStr) > 16000 {
-					resultStr = resultStr[:16000]
+				if len(resultStr) > 48000 {
+					resultStr = resultStr[:48000]
 				}
 			}
 
@@ -382,6 +382,25 @@ func (s *Service) executeLoop(ctx context.Context, rc *runContext, msgs []ai.Cha
 				ToolName:   tc.Name,
 				Content:    resultStr,
 			})
+		}
+
+		if step == MaxSteps-2 || step == MaxSteps-1 {
+			msgs = append(msgs, ai.ChatMessage{
+				Role:    "user",
+				Content: fmt.Sprintf("[Step budget notice: step %d/%d completed. Stop searching or reading additional emails. Immediately call stage_transactions (or record_transaction in auto_post mode) for any transactions already extracted, then reply with a concise summary.]", step, MaxSteps),
+			})
+		}
+	}
+
+	if ctx.Err() == nil {
+		wrapMsgs := append(msgs, ai.ChatMessage{
+			Role:    "user",
+			Content: fmt.Sprintf("Step limit (%d/%d) reached. Summarize cleanly what tools ran, what emails or records were found, how many transactions were staged (%d) or created (%d), and whether any remaining items need a follow-up.", MaxSteps, MaxSteps, rc.entriesStaged, rc.entriesCreated),
+		})
+		if comp, err := s.llm.CompleteWithTools(ctx, rc.userID, sysPrompt, wrapMsgs, nil); err == nil {
+			if reply := strings.TrimSpace(comp.Content); reply != "" {
+				return reply, steps, nil
+			}
 		}
 	}
 
@@ -433,12 +452,17 @@ SCHEDULED EXECUTION CONTEXT:
 Current time: %s (WIB: %s).
 Active Ledger: %s (base_currency=%s, kind=%s).
 
-ACCOUNTS IN ACTIVE LEDGER:
+ACCOUNTS IN ACTIVE LEDGER (already loaded, do not waste a step calling list_accounts unless needed):
 %s
 
 CONNECTED INTEGRATIONS SCOPED TO THIS RUN:
 %s
 %s
+STEP-EFFICIENT GMAIL WORKFLOW (you have a max of %d tool steps):
+- Step 1: Call gmail_search_emails ONCE. For windows <= 14 days, pass query="" with after_iso/before_iso and max_results=50 so no bank or e-wallet sender is missed.
+- Step 2: Inspect the returned subjects/senders, pick ONLY genuine bank/e-wallet/receipt emails (skip promos, OTPs, newsletters), and call gmail_read_emails ONCE with up to 15 message_ids in a single batch (never call gmail_read_email in a loop one by one).
+- Step 3: Call stage_transactions ONCE with all extracted transactions (or record_transaction in auto_post mode), then reply concisely.
+
 CORE RULES:
 1. %s
 2. Every transaction recorded or staged from Gmail MUST include idempotency_key = "gmail:<message_id>" (for example, "gmail:uid-123" or "gmail:193a8b").
@@ -448,7 +472,7 @@ CORE RULES:
    - move: from_account = source asset, to_account = destination asset or credit card liability (for paying CC bill).
    - split: from_account = asset or credit card, to_account = Partner / Friend Splits receivable.
 4. Skip self-transfers between the user's own accounts unless explicitly modeling a move, and skip paired credit card reversals/refunds when they net to zero.
-5. Never invent transaction data. Read emails first with gmail_search_emails and gmail_read_email before staging or posting.
+5. Never invent transaction data. Read emails first with gmail_search_emails and gmail_read_emails before staging or posting.
 6. Only you (the AI Agent) can create, update, pause, resume, or delete schedules via the scheduler tools. When creating a schedule, default timezone to "Asia/Jakarta" and include {{prev_run_at}} and {{current_time}} in prompt_template for incremental scraping.
 7. Be concise, factual, and never use em-dashes in responses.`,
 		now.Format(time.RFC3339),
@@ -457,6 +481,7 @@ CORE RULES:
 		strings.Join(acctLines, "\n"),
 		strings.Join(connLines, "\n"),
 		schedSection,
+		MaxSteps,
 		modeInstruction,
 	), nil
 }

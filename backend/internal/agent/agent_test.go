@@ -50,6 +50,20 @@ func (m *mockGmailProvider) ExecuteTool(_ context.Context, _ connectors.Credenti
 				{MessageID: "uid-102", Date: "2026-12-16T09:00:00Z", From: "gopay@gopay.co.id", Subject: "GoFood Bakmi GM Rp 85.000"},
 			},
 		}, nil
+	case "gmail_read_emails":
+		var a struct {
+			MessageIDs []string `json:"message_ids"`
+		}
+		_ = json.Unmarshal(args, &a)
+		var emails []connectors.EmailDetail
+		for _, id := range a.MessageIDs {
+			if id == "uid-101" {
+				emails = append(emails, connectors.EmailDetail{MessageID: "uid-101", Date: "2026-12-16T05:00:00Z", Subject: "QRIS Kopi Kenangan", BodyText: "Berhasil bayar Rp 45.000 di Kopi Kenangan dari Bank Checking"})
+			} else {
+				emails = append(emails, connectors.EmailDetail{MessageID: id, Date: "2026-12-16T09:00:00Z", Subject: "GoFood Bakmi GM", BodyText: "GoPay Rp 85.000 di Bakmi GM"})
+			}
+		}
+		return map[string]any{"emails": emails, "count": len(emails)}, nil
 	case "gmail_read_email":
 		var a struct {
 			MessageID string `json:"message_id"`
@@ -136,15 +150,18 @@ func TestAgentReviewQueueDeduplicationAndApproveReject(t *testing.T) {
 	llm := &scriptedLLM{
 		fn: func(step int, _ []ai.ChatMessage, tools []ai.ToolSpec) ai.ToolCompletion {
 			if step == 1 {
-				// Confirm gmail_search_emails is dynamically exposed
-				found := false
+				// Confirm gmail_search_emails and gmail_read_emails are dynamically exposed
+				foundSearch, foundBatch := false, false
 				for _, td := range tools {
 					if td.Name == "gmail_search_emails" {
-						found = true
+						foundSearch = true
+					}
+					if td.Name == "gmail_read_emails" {
+						foundBatch = true
 					}
 				}
-				if !found {
-					t.Fatalf("expected gmail_search_emails tool to be attached")
+				if !foundSearch || !foundBatch {
+					t.Fatalf("expected gmail_search_emails and gmail_read_emails tools to be attached")
 				}
 				return ai.ToolCompletion{
 					ToolCalls: []ai.ToolCall{{ID: "c1", Name: "gmail_search_emails", Arguments: json.RawMessage(`{"query":"BCA OR GoPay"}`)}},
@@ -153,8 +170,7 @@ func TestAgentReviewQueueDeduplicationAndApproveReject(t *testing.T) {
 			if step == 2 {
 				return ai.ToolCompletion{
 					ToolCalls: []ai.ToolCall{
-						{ID: "c2", Name: "gmail_read_email", Arguments: json.RawMessage(`{"message_id":"uid-101"}`)},
-						{ID: "c3", Name: "gmail_read_email", Arguments: json.RawMessage(`{"message_id":"uid-102"}`)},
+						{ID: "c2", Name: "gmail_read_emails", Arguments: json.RawMessage(`{"message_ids":["uid-101","uid-102"]}`)},
 					},
 				}
 			}
@@ -265,9 +281,20 @@ func TestAgentAutoPostDedupAndMaxStepsGuardrail(t *testing.T) {
 		t.Fatalf("expected 1 created entry (2nd deduplicated), got %d", resp.EntriesCreated)
 	}
 
-	// 2. Max 12-step guardrail prevents infinite loops
+	// 2. Max 12-step guardrail prevents infinite loops, steers at step 10/11, and performs final text wrap-up
+	sawSteering := false
+	sawWrapUp := false
 	loopLLM := &scriptedLLM{
-		fn: func(step int, _ []ai.ChatMessage, _ []ai.ToolSpec) ai.ToolCompletion {
+		fn: func(step int, msgs []ai.ChatMessage, tools []ai.ToolSpec) ai.ToolCompletion {
+			for _, m := range msgs {
+				if m.Role == "user" && strings.Contains(m.Content, "[Step budget notice:") {
+					sawSteering = true
+				}
+			}
+			if len(tools) == 0 {
+				sawWrapUp = true
+				return ai.ToolCompletion{Content: "Wrapped up after 12 steps."}
+			}
 			return ai.ToolCompletion{
 				ToolCalls: []ai.ToolCall{{ID: fmt.Sprintf("loop-%d", step), Name: "list_accounts", Arguments: json.RawMessage(`{}`)}},
 			}
@@ -284,6 +311,9 @@ func TestAgentAutoPostDedupAndMaxStepsGuardrail(t *testing.T) {
 	}
 	if len(loopResp.ToolSteps) != agent.MaxSteps {
 		t.Fatalf("expected %d max steps, got %d", agent.MaxSteps, len(loopResp.ToolSteps))
+	}
+	if !sawSteering || !sawWrapUp || loopResp.Reply != "Wrapped up after 12 steps." {
+		t.Fatalf("expected steering=%v wrapUp=%v reply=%q", sawSteering, sawWrapUp, loopResp.Reply)
 	}
 	_ = time.Now()
 }

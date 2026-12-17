@@ -287,6 +287,20 @@ func TestMockGmailOAuthSearchReadRefreshAndRateLimit(t *testing.T) {
 	if !detail.Truncated || len(detail.BodyText) > 4096 {
 		t.Fatalf("expected body capped at 4096 bytes with truncated=true, len=%d truncated=%v", len(detail.BodyText), detail.Truncated)
 	}
+
+	// Batch read emails (exercises gmail_read_emails + 2 KB batch cap)
+	batchReadRes, _, err := svc.ExecuteTool(ctx, user.ID, lid, nil, "gmail_read_emails", json.RawMessage(`{"message_ids":["msg-bca-1","msg-bca-1"]}`))
+	if err != nil {
+		t.Fatalf("gmail_read_emails failed: %v", err)
+	}
+	batchMap := batchReadRes.(map[string]any)
+	if batchMap["count"] != 1 {
+		t.Fatalf("expected 1 deduplicated email in batch, got %+v", batchMap)
+	}
+	batchList := batchMap["emails"].([]connectors.EmailDetail)
+	if len(batchList[0].BodyText) > 2048 || !batchList[0].Truncated {
+		t.Fatalf("expected batch body capped at 2048 bytes, got len=%d truncated=%v", len(batchList[0].BodyText), batchList[0].Truncated)
+	}
 }
 
 func TestRFC822AndQueryHelpers(t *testing.T) {
@@ -307,6 +321,19 @@ func TestRFC822AndQueryHelpers(t *testing.T) {
 	}
 	if connectors.MatchesEmailQuery("from:bca.co.id", "GoPay <noreply@gopay.co.id>", "Pembayaran", "") {
 		t.Fatalf("did not expect from:bca.co.id to match GoPay")
+	}
+	// Complex Gmail queries: scoped parentheses, AND, newer_than:, after:, negation
+	if !connectors.MatchesEmailQuery("from:(bca OR cimb) (transaksi OR payment) newer_than:7d -promo", "BCA <alert@bca.co.id>", "Notifikasi Transaksi QRIS", "") {
+		t.Fatalf("expected scoped from:(...) + newer_than + -promo query to match BCA")
+	}
+	if connectors.MatchesEmailQuery("from:(bca OR cimb) (transaksi OR payment) newer_than:7d -promo", "BCA <alert@bca.co.id>", "Promo Transaksi BCA", "") {
+		t.Fatalf("expected -promo negation to exclude Promo subject")
+	}
+	if !connectors.MatchesEmailQuery("BCA AND QRIS after:2026/12/10", "BCA <alert@bca.co.id>", "Pembayaran QRIS berhasil", "") {
+		t.Fatalf("expected AND + after: operator query to match")
+	}
+	if connectors.MatchesEmailQuery("BCA AND QRIS", "BCA <alert@bca.co.id>", "Mutasi Rekening", "") {
+		t.Fatalf("did not expect BCA AND QRIS to match without QRIS")
 	}
 	_ = uuid.Nil
 }

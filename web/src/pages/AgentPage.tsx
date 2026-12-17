@@ -479,6 +479,11 @@ export function AgentPage({
                                 <span className="text-[10px] text-slate-400">{st.duration_ms}ms</span>
                               </div>
                               <div className="text-slate-500 dark:text-slate-400 font-mono truncate">{st.arguments}</div>
+                              {!st.error && st.result && (
+                                <div className="text-slate-600 dark:text-slate-300 font-mono truncate mt-0.5">
+                                  {st.result.length > 240 ? `${st.result.slice(0, 240)}...` : st.result}
+                                </div>
+                              )}
                               {st.error && <div className="text-rose-600 dark:text-rose-400">{st.error}</div>}
                             </div>
                           ))}

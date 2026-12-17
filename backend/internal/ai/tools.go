@@ -23,9 +23,10 @@ type ToolSpec struct {
 
 // ToolCall represents a single tool invocation requested by the LLM.
 type ToolCall struct {
-	ID        string          `json:"id"`
-	Name      string          `json:"name"`
-	Arguments json.RawMessage `json:"arguments"`
+	ID               string          `json:"id"`
+	Name             string          `json:"name"`
+	Arguments        json.RawMessage `json:"arguments"`
+	ThoughtSignature string          `json:"thought_signature,omitempty"`
 }
 
 // ChatMessage represents a message in a multi-step tool-calling conversation.
@@ -274,12 +275,16 @@ func (s *Service) completeGeminiTools(ctx context.Context, baseURL, model, apiKe
 				if argsMap == nil {
 					argsMap = map[string]any{}
 				}
-				parts = append(parts, map[string]any{
+				partMap := map[string]any{
 					"functionCall": map[string]any{
 						"name": tc.Name,
 						"args": argsMap,
 					},
-				})
+				}
+				if tc.ThoughtSignature != "" {
+					partMap["thoughtSignature"] = tc.ThoughtSignature
+				}
+				parts = append(parts, partMap)
 			}
 			if len(parts) == 0 {
 				parts = append(parts, map[string]any{"text": ""})
@@ -337,8 +342,9 @@ func (s *Service) completeGeminiTools(ctx context.Context, baseURL, model, apiKe
 			FinishReason string `json:"finishReason"`
 			Content      struct {
 				Parts []struct {
-					Text         string `json:"text"`
-					FunctionCall *struct {
+					Text             string `json:"text"`
+					ThoughtSignature string `json:"thoughtSignature"`
+					FunctionCall     *struct {
 						Name string          `json:"name"`
 						Args json.RawMessage `json:"args"`
 					} `json:"functionCall"`
@@ -363,9 +369,10 @@ func (s *Service) completeGeminiTools(ctx context.Context, baseURL, model, apiKe
 				args = json.RawMessage(`{}`)
 			}
 			calls = append(calls, ToolCall{
-				ID:        fmt.Sprintf("gem_%d_%s", i, uuid.NewString()[:8]),
-				Name:      part.FunctionCall.Name,
-				Arguments: args,
+				ID:               fmt.Sprintf("gem_%d_%s", i, uuid.NewString()[:8]),
+				Name:             part.FunctionCall.Name,
+				Arguments:        args,
+				ThoughtSignature: part.ThoughtSignature,
 			})
 		}
 	}
