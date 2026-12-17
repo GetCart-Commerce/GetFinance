@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Target, TrendingUp, Home, Save, CheckCircle2, XCircle, Plus, Pencil, Trash2, X } from 'lucide-react';
+import { Target, TrendingUp, Home, Save, CheckCircle2, XCircle, Plus, Pencil, Trash2, X, ChevronRight } from 'lucide-react';
 import { api, type Account, type Goal, type GoalsOverview, type Ledger, type PlannerProfile } from '../lib/api';
 import { formatMinor, parseHumanAmountToMinor } from '../lib/format';
 
@@ -8,6 +8,7 @@ interface GoalsPageProps {
   accounts?: Account[];
   overview: GoalsOverview | null;
   onRefresh: () => void;
+  onSelectGoal?: (goalId: string) => void;
 }
 
 const BUCKET_OPTIONS = [
@@ -26,7 +27,7 @@ const RISK_OPTIONS = [
   { value: 'moderate', label: 'Moderate (8-12%)' },
 ];
 
-export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsPageProps) {
+export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelectGoal }: GoalsPageProps) {
   const [form, setForm] = useState<PlannerProfile | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
@@ -195,7 +196,10 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
           return (
             <div
               key={g.id}
-              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between"
+              onClick={() => onSelectGoal?.(g.id)}
+              className={`rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between transition ${
+                onSelectGoal ? 'cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700' : ''
+              }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
@@ -218,7 +222,10 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                       <>
                         <button
                           type="button"
-                          onClick={() => openEditGoal(g)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditGoal(g);
+                          }}
                           title="Edit goal"
                           className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
                         >
@@ -226,7 +233,10 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteGoal(g)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteGoal(g);
+                          }}
                           title="Delete goal"
                           className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 cursor-pointer"
                         >
@@ -254,6 +264,16 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                     Target: {formatMinor(g.target_minor, ccy, true)}
                   </span>
                 </div>
+                {onSelectGoal && (
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span>
+                      {(g.tagged_entries_count ?? 0) > 0
+                        ? `${g.tagged_entries_count} tagged ${g.tagged_entries_count === 1 ? 'transaction' : 'transactions'}`
+                        : 'View transactions'}
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </div>
+                )}
               </div>
             </div>
           );

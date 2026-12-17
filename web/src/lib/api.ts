@@ -77,6 +77,8 @@ export interface JournalEntry {
   paid_by_name?: string;
   source: string;
   notes?: string;
+  goal_id?: string | null;
+  goal_name?: string;
   created_at: string;
   lines: JournalLine[];
 }
@@ -142,6 +144,7 @@ export interface Goal {
   risk_tier: string;
   vehicle_note: string;
   linked_account_ids: string[];
+  tagged_entries_count?: number;
 }
 
 export interface PlannerProfile {
@@ -208,6 +211,7 @@ export interface RecordActionPayload {
   merchant: string;
   idempotency_key?: string;
   notes?: string;
+  goal_id?: string;
   lines?: JournalLineInput[];
 }
 
@@ -366,12 +370,13 @@ export const api = {
     }),
   createAccount: (ledgerId: string, body: { name: string; account_type: string; subtype: string; currency: string; monthly_budget_minor?: number }) =>
     request<Account>(`/api/v1/ledgers/${ledgerId}/accounts`, { method: 'POST', body: JSON.stringify(body) }),
-  listEntries: (ledgerId: string, params?: { month?: string; action?: string; q?: string; account_id?: string }) => {
+  listEntries: (ledgerId: string, params?: { month?: string; action?: string; q?: string; account_id?: string; goal_id?: string }) => {
     const qs = new URLSearchParams();
     if (params?.month) qs.set('month', params.month);
     if (params?.action) qs.set('action', params.action);
     if (params?.q) qs.set('q', params.q);
     if (params?.account_id) qs.set('account_id', params.account_id);
+    if (params?.goal_id) qs.set('goal_id', params.goal_id);
     return request<{ entries: JournalEntry[] }>(`/api/v1/ledgers/${ledgerId}/entries?${qs.toString()}`);
   },
   recordAction: (ledgerId: string, body: RecordActionPayload) =>
@@ -384,6 +389,7 @@ export const api = {
       merchant?: string;
       description?: string;
       notes?: string;
+      goal_id?: string;
       amount_minor?: number;
       from_account_id?: string;
       to_account_id?: string;

@@ -367,6 +367,105 @@ func TestHoldingsInstrumentsAndRevalue(t *testing.T) {
 	if len(orderedAccts.Accounts) < 2 || orderedAccts.Accounts[0].ID != btc.String() || orderedAccts.Accounts[1].ID != checking.String() {
 		t.Fatalf("expected custom order [btc, checking], got %+v", orderedAccts.Accounts[:min(3, len(orderedAccts.Accounts))])
 	}
+
+	// Goal-tagged transaction flow: create goal -> record move with goal_id -> verify funded_minor -> filter by goal_id -> clear goal_id via PATCH
+	resp, raw = doJSON(t, c, "POST", api+"/goals", map[string]any{
+		"name":               "Laptop Fund",
+		"bucket_kind":        "custom",
+		"target_minor":       2000000000,
+		"expected_yield_bps": 0,
+		"risk_tier":          "low",
+		"vehicle_note":       "Savings",
+		"linked_account_ids": []string{},
+	}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("create laptop goal failed (%d): %s", resp.StatusCode, raw)
+	}
+	var laptopGoal struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(raw, &laptopGoal)
+
+	var dstAsset string
+	for _, a := range acctsResp.Accounts {
+		if a.AccountType == "asset" && a.ID != checking.String() {
+			dstAsset = a.ID
+			break
+		}
+	}
+	resp, raw = doJSON(t, c, "POST", api+"/entries", map[string]any{
+		"tx_date":         today,
+		"ux_action":       "move",
+		"amount_minor":    250000000,
+		"from_account_id": checking,
+		"to_account_id":   dstAsset,
+		"merchant":        "Laptop Allocation",
+		"description":     "Set aside Rp 2.5M",
+		"goal_id":         laptopGoal.ID,
+	}, nil)
+	if resp.StatusCode != 201 {
+		t.Fatalf("create goal-tagged entry failed (%d): %s", resp.StatusCode, raw)
+	}
+	var taggedEntry struct {
+		ID       string `json:"id"`
+		GoalID   string `json:"goal_id"`
+		GoalName string `json:"goal_name"`
+	}
+	_ = json.Unmarshal(raw, &taggedEntry)
+	if taggedEntry.GoalID != laptopGoal.ID || taggedEntry.GoalName != "Laptop Fund" {
+		t.Fatalf("unexpected goal fields on created entry: %s", raw)
+	}
+
+	// Verify goal funded_minor reflects Rp 2.5M and tagged_entries_count == 1
+	_, raw = doJSON(t, c, "GET", api+"/goals", nil, nil)
+	var goalsOv struct {
+		Goals []struct {
+			ID                 string `json:"id"`
+			FundedMinor        int64  `json:"funded_minor"`
+			TaggedEntriesCount int    `json:"tagged_entries_count"`
+		} `json:"goals"`
+	}
+	_ = json.Unmarshal(raw, &goalsOv)
+	foundGoal := false
+	for _, g := range goalsOv.Goals {
+		if g.ID == laptopGoal.ID {
+			foundGoal = true
+			if g.FundedMinor != 250000000 || g.TaggedEntriesCount != 1 {
+				t.Fatalf("expected funded=250000000 count=1, got %+v", g)
+			}
+		}
+	}
+	if !foundGoal {
+		t.Fatalf("laptop goal not found in overview")
+	}
+
+	// Verify GET /entries?goal_id=... returns the tagged entry
+	_, raw = doJSON(t, c, "GET", fmt.Sprintf("%s/entries?goal_id=%s", api, laptopGoal.ID), nil, nil)
+	var goalEntries struct {
+		Entries []struct {
+			ID string `json:"id"`
+		} `json:"entries"`
+	}
+	_ = json.Unmarshal(raw, &goalEntries)
+	if len(goalEntries.Entries) != 1 || goalEntries.Entries[0].ID != taggedEntry.ID {
+		t.Fatalf("expected 1 entry for goal_id, got %s", raw)
+	}
+
+	// Clear goal_id via PATCH and confirm funded_minor returns to 0
+	resp, raw = doJSON(t, c, "PATCH", fmt.Sprintf("%s/entries/%s", api, taggedEntry.ID), map[string]any{
+		"goal_id": "",
+	}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("clear goal_id via patch failed (%d): %s", resp.StatusCode, raw)
+	}
+	_, raw = doJSON(t, c, "GET", api+"/goals", nil, nil)
+	_ = json.Unmarshal(raw, &goalsOv)
+	for _, g := range goalsOv.Goals {
+		if g.ID == laptopGoal.ID && (g.FundedMinor != 0 || g.TaggedEntriesCount != 0) {
+			t.Fatalf("expected funded=0 count=0 after clearing goal_id, got %+v", g)
+		}
+	}
 }
+
 
 

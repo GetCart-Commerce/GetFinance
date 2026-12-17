@@ -43,8 +43,9 @@ type Goal struct {
 	PercentFunded    float64     `json:"percent_funded"`
 	ExpectedYieldBps int         `json:"expected_yield_bps"`
 	RiskTier         string      `json:"risk_tier"`
-	VehicleNote      string      `json:"vehicle_note"`
-	LinkedAccountIDs []uuid.UUID `json:"linked_account_ids"`
+	VehicleNote        string      `json:"vehicle_note"`
+	LinkedAccountIDs   []uuid.UUID `json:"linked_account_ids"`
+	TaggedEntriesCount int         `json:"tagged_entries_count"`
 }
 
 type PlannerProfile struct {
@@ -243,6 +244,36 @@ func (s *Service) GetGoalsOverview(ctx context.Context, ledgerID uuid.UUID) (Goa
 	}
 	defer gRows.Close()
 
+	// Load goal-tagged transactions to compute tagged count and non-overlapping contributions
+	type taggedEntry struct {
+		goalID     uuid.UUID
+		uxAction   string
+		amount     int64
+		accountIDs []uuid.UUID
+	}
+	taggedByGoal := make(map[uuid.UUID][]taggedEntry)
+	tRows, err := s.pool.Query(ctx, `
+		SELECT je.goal_id, je.ux_action,
+		       COALESCE(SUM(CASE WHEN jl.base_amount_minor > 0 THEN jl.base_amount_minor ELSE 0 END), 0) AS amt,
+		       COALESCE(ARRAY_AGG(jl.account_id), '{}') AS accts
+		FROM journal_entries je
+		JOIN journal_lines jl ON jl.entry_id = je.id
+		WHERE je.ledger_id = $1 AND je.goal_id IS NOT NULL
+		GROUP BY je.id, je.goal_id, je.ux_action
+	`, ledgerID)
+	if err != nil {
+		return GoalsOverview{}, err
+	}
+	for tRows.Next() {
+		var te taggedEntry
+		if err := tRows.Scan(&te.goalID, &te.uxAction, &te.amount, &te.accountIDs); err != nil {
+			tRows.Close()
+			return GoalsOverview{}, err
+		}
+		taggedByGoal[te.goalID] = append(taggedByGoal[te.goalID], te)
+	}
+	tRows.Close()
+
 	var ov GoalsOverview
 	for gRows.Next() {
 		var g Goal
@@ -254,8 +285,29 @@ func (s *Service) GetGoalsOverview(ctx context.Context, ledgerID uuid.UUID) (Goa
 			formatted := targetDate.Format("2006-01-02")
 			g.TargetDate = &formatted
 		}
+		linkedSet := make(map[uuid.UUID]bool, len(g.LinkedAccountIDs))
 		for _, aid := range g.LinkedAccountIDs {
+			linkedSet[aid] = true
 			g.FundedMinor += balByID[aid]
+		}
+		tagged := taggedByGoal[g.ID]
+		g.TaggedEntriesCount = len(tagged)
+		for _, te := range tagged {
+			touchesLinked := false
+			for _, aid := range te.accountIDs {
+				if linkedSet[aid] {
+					touchesLinked = true
+					break
+				}
+			}
+			if touchesLinked {
+				continue
+			}
+			if te.uxAction == "spend" {
+				g.FundedMinor -= te.amount
+			} else {
+				g.FundedMinor += te.amount
+			}
 		}
 		if g.TargetMinor > g.FundedMinor {
 			g.RemainingMinor = g.TargetMinor - g.FundedMinor

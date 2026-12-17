@@ -13,7 +13,7 @@ import {
   Layers,
   RotateCcw,
 } from 'lucide-react';
-import { api, type Account, type JournalEntry, type Ledger } from '../lib/api';
+import { api, type Account, type Goal, type JournalEntry, type Ledger } from '../lib/api';
 import { formatMinor, parseHumanAmountToMinor } from '../lib/format';
 import {
   DEFAULT_ACTIVITY_FILTERS,
@@ -30,14 +30,17 @@ import {
 interface ActivityPageProps {
   ledger: Ledger;
   accounts?: Account[];
+  goals?: Goal[];
   entries: JournalEntry[];
   month: string;
   actionFilter: string;
   accountFilter?: string;
+  goalFilter?: string;
   query: string;
   onChangeMonth: (m: string) => void;
   onChangeAction: (a: string) => void;
   onChangeAccountFilter?: (accountId: string) => void;
+  onChangeGoalFilter?: (goalId: string) => void;
   onChangeQuery: (q: string) => void;
   onRefreshAll?: () => void;
 }
@@ -62,14 +65,17 @@ const GROUP_OPTIONS: { key: GroupByMode; label: string }[] = [
 export function ActivityPage({
   ledger,
   accounts = [],
+  goals = [],
   entries,
   month,
   actionFilter,
   accountFilter = '',
+  goalFilter = '',
   query,
   onChangeMonth,
   onChangeAction,
   onChangeAccountFilter,
+  onChangeGoalFilter,
   onChangeQuery,
   onRefreshAll,
 }: ActivityPageProps) {
@@ -79,6 +85,7 @@ export function ActivityPage({
   const [editMerchant, setEditMerchant] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [editAmount, setEditAmount] = useState('');
+  const [editGoalId, setEditGoalId] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState('');
 
@@ -150,6 +157,7 @@ export function ActivityPage({
   const resetAllFilters = () => {
     setLocalAccountId('');
     onChangeAccountFilter?.('');
+    onChangeGoalFilter?.('');
     setCategoryId('');
     setBudgetStatus('all');
     setSourceFilter('');
@@ -170,6 +178,7 @@ export function ActivityPage({
     setEditMerchant(entry.merchant || '');
     setEditDesc(entry.description || '');
     setEditAmount(pos ? String(pos.base_amount_minor / 100) : '');
+    setEditGoalId(entry.goal_id || '');
     setErrMsg('');
   };
 
@@ -177,10 +186,11 @@ export function ActivityPage({
     setBusyId(entry.id);
     setErrMsg('');
     try {
-      const payload: { tx_date?: string; merchant?: string; description?: string; amount_minor?: number } = {
+      const payload: { tx_date?: string; merchant?: string; description?: string; goal_id?: string; amount_minor?: number } = {
         tx_date: editDate,
         merchant: editMerchant.trim(),
         description: editDesc.trim(),
+        goal_id: editGoalId,
       };
       if (canEditLines(entry) && editAmount.trim() !== '') {
         const parsed = Number(editAmount.replace(/,/g, ''));
@@ -257,13 +267,18 @@ export function ActivityPage({
               )}
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                   {entry.merchant || entry.description}
                 </span>
                 <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
                   {entry.ux_action}
                 </span>
+                {entry.goal_name && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300">
+                    Goal: {entry.goal_name}
+                  </span>
+                )}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                 {entry.tx_date}
@@ -352,6 +367,20 @@ export function ActivityPage({
                       placeholder={`Amount (${ccy})`}
                       className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums sm:col-span-2"
                     />
+                  )}
+                  {goals.length > 0 && (
+                    <select
+                      value={editGoalId}
+                      onChange={(e) => setEditGoalId(e.target.value)}
+                      className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 sm:col-span-2"
+                    >
+                      <option value="">Goal Bucket: None</option>
+                      {goals.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          Goal: {g.name}
+                        </option>
+                      ))}
+                    </select>
                   )}
                 </div>
                 <div className="flex justify-end gap-2">
@@ -636,13 +665,43 @@ export function ActivityPage({
                 className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
               />
             </div>
+            {goals.length > 0 && (
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Goal Bucket</label>
+                <select
+                  value={goalFilter}
+                  onChange={(e) => onChangeGoalFilter?.(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
+                >
+                  <option value="">All goals</option>
+                  {goals.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {/* Active Filter Chips */}
-      {activeFilterCount > 0 && (
+      {(activeFilterCount > 0 || Boolean(goalFilter)) && (
         <div className="flex flex-wrap items-center gap-1.5">
+          {goalFilter && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-50 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800 text-xs font-semibold text-violet-800 dark:text-violet-300">
+              <span>Goal: {goals.find((g) => g.id === goalFilter)?.name || goalFilter.slice(0, 8)} (all dates)</span>
+              <button
+                type="button"
+                onClick={() => onChangeGoalFilter?.('')}
+                aria-label="Clear goal filter"
+                className="p-0.5 rounded-full hover:bg-violet-200/70 dark:hover:bg-violet-900 cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
           {effectiveAccountId && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
               <span>Account: {activeAccountObj ? activeAccountObj.name : effectiveAccountId.slice(0, 8)}</span>

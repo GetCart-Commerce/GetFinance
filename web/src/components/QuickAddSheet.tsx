@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, Sparkles, WifiOff, CheckCircle2 } from 'lucide-react';
-import { api, type Account, type Ledger, type RecordActionPayload } from '../lib/api';
+import { api, type Account, type Goal, type Ledger, type RecordActionPayload } from '../lib/api';
 import { formatMinor, formatQuantity, getInstrument, parseHumanAmountToMinor, todayISO } from '../lib/format';
 import { enqueueOutbox } from '../lib/offline';
 
@@ -11,6 +11,7 @@ interface QuickAddSheetProps {
   onClose: () => void;
   ledger: Ledger;
   accounts: Account[];
+  goals?: Goal[];
   isOnline: boolean;
   onSuccess: (queuedOffline: boolean) => void;
 }
@@ -23,7 +24,7 @@ const ACTION_TABS: { key: ActionKind; label: string; hint: string }[] = [
   { key: 'sync', label: 'Sync', hint: 'Adjust opening or reconciled balance' },
 ];
 
-export function QuickAddSheet({ open, onClose, ledger, accounts, isOnline, onSuccess }: QuickAddSheetProps) {
+export function QuickAddSheet({ open, onClose, ledger, accounts, goals = [], isOnline, onSuccess }: QuickAddSheetProps) {
   const [action, setAction] = useState<ActionKind>('spend');
   const [naturalText, setNaturalText] = useState('');
   const [parsingAI, setParsingAI] = useState(false);
@@ -37,6 +38,7 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, isOnline, onSuc
   const [txDate, setTxDate] = useState(todayISO());
   const [fromId, setFromId] = useState('');
   const [toId, setToId] = useState('');
+  const [goalId, setGoalId] = useState('');
   const [fxRateInput, setFxRateInput] = useState('16000');
 
   const [submitting, setSubmitting] = useState(false);
@@ -240,6 +242,9 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, isOnline, onSuc
         idempotency_key: `gf-ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       };
     }
+    if (goalId) {
+      payload.goal_id = goalId;
+    }
 
     setSubmitting(true);
     try {
@@ -268,6 +273,7 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, isOnline, onSuc
     setTotalRpInput('');
     setMerchant('');
     setDescription('');
+    setGoalId('');
     setNaturalText('');
     setAiNote('');
     onSuccess(queuedOffline);
@@ -489,6 +495,26 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, isOnline, onSuc
               </select>
             </div>
           </div>
+
+          {goals.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                Goal Bucket (optional)
+              </label>
+              <select
+                value={goalId}
+                onChange={(e) => setGoalId(e.target.value)}
+                className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="">None (not linked to a goal)</option>
+                {goals.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {needsFX && (
             <div className="rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 p-3">

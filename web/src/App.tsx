@@ -48,6 +48,7 @@ export function App() {
   const [actionFilter, setActionFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [accountFilter, setAccountFilter] = useState('');
+  const [goalFilter, setGoalFilter] = useState('');
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [affordabilityOpen, setAffordabilityOpen] = useState(false);
@@ -192,7 +193,7 @@ export function App() {
     if (cached) {
       setSummary(cached.summary);
       setAccounts(cached.accounts);
-      if (!actionFilter && !searchQuery && !accountFilter) setEntries(cached.entries);
+      if (!actionFilter && !searchQuery && !accountFilter && !goalFilter) setEntries(cached.entries);
     }
 
     if (!navigator.onLine) return;
@@ -201,10 +202,11 @@ export function App() {
     const [sumR, entriesR] = await Promise.allSettled([
       api.getSummary(lid, month),
       api.listEntries(lid, {
-        month,
+        month: goalFilter ? undefined : month,
         action: actionFilter || undefined,
         q: searchQuery || undefined,
         account_id: accountFilter || undefined,
+        goal_id: goalFilter || undefined,
       }),
     ]);
 
@@ -227,14 +229,14 @@ export function App() {
 
     if (entriesR.status === 'fulfilled') setEntries(entriesR.value.entries || []);
 
-    if (!actionFilter && !searchQuery && !accountFilter && sumR.status === 'fulfilled' && entriesR.status === 'fulfilled') {
+    if (!actionFilter && !searchQuery && !accountFilter && !goalFilter && sumR.status === 'fulfilled' && entriesR.status === 'fulfilled') {
       saveReadCache(cacheKey, {
         summary: sumR.value,
         accounts: sumR.value.accounts || [],
         entries: entriesR.value.entries || [],
       }).catch(() => {});
     }
-  }, [activeLedger, month, actionFilter, searchQuery, accountFilter, showToast]);
+  }, [activeLedger, month, actionFilter, searchQuery, accountFilter, goalFilter, showToast]);
 
   useEffect(() => {
     loadLedgerData();
@@ -245,7 +247,7 @@ export function App() {
     api.instruments(activeLedger.id).then((r) => setInstruments(r.instruments || [])).catch(() => {});
   }, [activeLedger]);
 
-  // Lazily fetch Goals & KPR Stress Test only when user visits the Goals tab
+  // Fetch Goals & KPR Stress Test whenever activeLedger changes so QuickAdd and Activity have goals ready
   const loadGoals = useCallback(async () => {
     if (!activeLedger) return;
     const gKey = `goals:${activeLedger.id}`;
@@ -262,10 +264,10 @@ export function App() {
   }, [activeLedger]);
 
   useEffect(() => {
-    if (activeTab === 'goals' && activeLedger) {
+    if (activeLedger) {
       loadGoals();
     }
-  }, [activeTab, activeLedger, loadGoals]);
+  }, [activeLedger, loadGoals]);
 
   const handleFlushOutbox = useCallback(async () => {
     if (!navigator.onLine) {
@@ -389,23 +391,39 @@ export function App() {
             <ActivityPage
               ledger={activeLedger}
               accounts={accounts}
+              goals={goalsOverview?.goals || []}
               entries={entries}
               month={month}
               actionFilter={actionFilter}
               accountFilter={accountFilter}
+              goalFilter={goalFilter}
               query={searchQuery}
               onChangeMonth={setMonth}
               onChangeAction={setActionFilter}
               onChangeAccountFilter={setAccountFilter}
+              onChangeGoalFilter={setGoalFilter}
               onChangeQuery={setSearchQuery}
-              onRefreshAll={loadLedgerData}
+              onRefreshAll={() => {
+                loadLedgerData();
+                loadGoals();
+              }}
             />
           </Suspense>
         )}
 
         {activeTab === 'goals' && (
           <Suspense fallback={TabFallback}>
-            <GoalsPage ledger={activeLedger} accounts={accounts} overview={goalsOverview} onRefresh={loadGoals} />
+            <GoalsPage
+              ledger={activeLedger}
+              accounts={accounts}
+              overview={goalsOverview}
+              onRefresh={loadGoals}
+              onSelectGoal={(goalId) => {
+                setAccountFilter('');
+                setGoalFilter(goalId);
+                setActiveTab('activity');
+              }}
+            />
           </Suspense>
         )}
 
@@ -418,6 +436,7 @@ export function App() {
               onRefreshAll={handleRefreshAll}
               onSelectLedger={handleSelectLedger}
               onInspectAccount={(accountId) => {
+                setGoalFilter('');
                 setAccountFilter(accountId);
                 setActiveTab('activity');
               }}
@@ -445,6 +464,7 @@ export function App() {
             onClose={() => setQuickAddOpen(false)}
             ledger={activeLedger}
             accounts={accounts}
+            goals={goalsOverview?.goals || []}
             isOnline={isOnline}
             onSuccess={(queuedOffline) => {
               refreshOutboxCount();
@@ -453,6 +473,7 @@ export function App() {
               } else {
                 showToast('Entry recorded.');
                 loadLedgerData();
+                loadGoals();
               }
             }}
           />

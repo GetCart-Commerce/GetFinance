@@ -82,6 +82,7 @@ type RecordActionInput struct {
 	DedupHash      string             `json:"dedup_hash"`
 	IdempotencyKey string             `json:"idempotency_key"`
 	Notes          string             `json:"notes"`
+	GoalID         *uuid.UUID         `json:"goal_id,omitempty"`
 	Lines          []JournalLineInput `json:"lines,omitempty"` // optional explicit balanced multi-line entry
 }
 
@@ -110,6 +111,8 @@ type JournalEntry struct {
 	DedupHash      string        `json:"dedup_hash,omitempty"`
 	IdempotencyKey string        `json:"idempotency_key,omitempty"`
 	Notes          string        `json:"notes,omitempty"`
+	GoalID         *uuid.UUID    `json:"goal_id,omitempty"`
+	GoalName       string        `json:"goal_name,omitempty"`
 	CreatedAt      time.Time     `json:"created_at"`
 	Lines          []JournalLine `json:"lines"`
 }
@@ -703,15 +706,24 @@ func (s *Service) recordActionInTx(ctx context.Context, tx pgx.Tx, ledgerID, act
 		idemPtr = &in.IdempotencyKey
 	}
 
+	var goalPtr *uuid.UUID
+	if in.GoalID != nil && *in.GoalID != uuid.Nil {
+		var ok bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM goals WHERE id = $1 AND ledger_id = $2)`, *in.GoalID, ledgerID).Scan(&ok); err != nil || !ok {
+			return uuid.Nil, errors.New("goal does not belong to this ledger")
+		}
+		goalPtr = in.GoalID
+	}
+
 	var entryID uuid.UUID
 	err := tx.QueryRow(ctx, `
 		INSERT INTO journal_entries (
 			ledger_id, tx_date, ux_action, description, merchant, paid_by_user_id,
-			source, source_file, dedup_hash, idempotency_key, notes, created_by
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+			source, source_file, dedup_hash, idempotency_key, notes, goal_id, created_by
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 		RETURNING id
 	`, ledgerID, in.TxDate, in.UXAction, in.Description, in.Merchant, in.PaidByUserID,
-		in.Source, in.SourceFile, dedupPtr, idemPtr, in.Notes, actorUserID).Scan(&entryID)
+		in.Source, in.SourceFile, dedupPtr, idemPtr, in.Notes, goalPtr, actorUserID).Scan(&entryID)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -834,14 +846,16 @@ func (s *Service) GetJournalEntry(ctx context.Context, ledgerID, entryID uuid.UU
 	err := s.pool.QueryRow(ctx, `
 		SELECT je.id, je.ledger_id, je.tx_date, je.ux_action, je.description, je.merchant,
 		       je.paid_by_user_id, u.name, je.source, je.source_file,
-		       COALESCE(je.dedup_hash,''), COALESCE(je.idempotency_key,''), je.notes, je.created_at
+		       COALESCE(je.dedup_hash,''), COALESCE(je.idempotency_key,''), je.notes,
+		       je.goal_id, COALESCE(g.name,''), je.created_at
 		FROM journal_entries je
 		LEFT JOIN users u ON u.id = je.paid_by_user_id
+		LEFT JOIN goals g ON g.id = je.goal_id
 		WHERE je.ledger_id = $1 AND je.id = $2
 	`, ledgerID, entryID).Scan(
 		&e.ID, &e.LedgerID, &txDate, &e.UXAction, &e.Description, &e.Merchant,
 		&e.PaidByUserID, &paidName, &e.Source, &e.SourceFile,
-		&e.DedupHash, &e.IdempotencyKey, &e.Notes, &e.CreatedAt,
+		&e.DedupHash, &e.IdempotencyKey, &e.Notes, &e.GoalID, &e.GoalName, &e.CreatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return JournalEntry{}, ErrNotFound
@@ -875,16 +889,18 @@ func (s *Service) GetJournalEntry(ctx context.Context, ledgerID, entryID uuid.UU
 	return e, rows.Err()
 }
 
-func (s *Service) ListJournalEntries(ctx context.Context, ledgerID uuid.UUID, month, action, search string, accountID *uuid.UUID, limit int) ([]JournalEntry, error) {
-	if limit <= 0 || limit > 200 {
+func (s *Service) ListJournalEntries(ctx context.Context, ledgerID uuid.UUID, month, action, search string, accountID, goalID *uuid.UUID, limit int) ([]JournalEntry, error) {
+	if limit <= 0 || limit > 500 {
 		limit = 50
 	}
 	query := `
 		SELECT je.id, je.ledger_id, je.tx_date, je.ux_action, je.description, je.merchant,
 		       je.paid_by_user_id, u.name, je.source, je.source_file,
-		       COALESCE(je.dedup_hash,''), COALESCE(je.idempotency_key,''), je.notes, je.created_at
+		       COALESCE(je.dedup_hash,''), COALESCE(je.idempotency_key,''), je.notes,
+		       je.goal_id, COALESCE(g.name,''), je.created_at
 		FROM journal_entries je
 		LEFT JOIN users u ON u.id = je.paid_by_user_id
+		LEFT JOIN goals g ON g.id = je.goal_id
 		WHERE je.ledger_id = $1
 	`
 	args := []any{ledgerID}
@@ -909,6 +925,11 @@ func (s *Service) ListJournalEntries(ctx context.Context, ledgerID uuid.UUID, mo
 		args = append(args, *accountID)
 		idx++
 	}
+	if goalID != nil && *goalID != uuid.Nil {
+		query += fmt.Sprintf(" AND je.goal_id = $%d", idx)
+		args = append(args, *goalID)
+		idx++
+	}
 	query += fmt.Sprintf(" ORDER BY je.tx_date DESC, je.created_at DESC LIMIT $%d", idx)
 	args = append(args, limit)
 
@@ -928,7 +949,7 @@ func (s *Service) ListJournalEntries(ctx context.Context, ledgerID uuid.UUID, mo
 		if err := rows.Scan(
 			&e.ID, &e.LedgerID, &txDate, &e.UXAction, &e.Description, &e.Merchant,
 			&e.PaidByUserID, &paidName, &e.Source, &e.SourceFile,
-			&e.DedupHash, &e.IdempotencyKey, &e.Notes, &e.CreatedAt,
+			&e.DedupHash, &e.IdempotencyKey, &e.Notes, &e.GoalID, &e.GoalName, &e.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

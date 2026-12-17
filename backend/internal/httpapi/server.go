@@ -501,7 +501,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		if sum, err := s.ledgerSvc.GetSummary(r.Context(), targetID, u.ID, month); err == nil {
 			resp["summary"] = sum
 		}
-		if entries, err := s.ledgerSvc.ListJournalEntries(r.Context(), targetID, month, "", "", nil, 50); err == nil {
+		if entries, err := s.ledgerSvc.ListJournalEntries(r.Context(), targetID, month, "", "", nil, nil, 50); err == nil {
 			resp["entries"] = entries
 		}
 	}
@@ -738,7 +738,16 @@ func (s *Server) handleListEntries(w http.ResponseWriter, r *http.Request) {
 		}
 		acctFilter = &parsed
 	}
-	entries, err := s.ledgerSvc.ListJournalEntries(r.Context(), lid, q.Get("month"), q.Get("action"), q.Get("q"), acctFilter, 500)
+	var goalFilter *uuid.UUID
+	if rawGoal := q.Get("goal_id"); rawGoal != "" {
+		parsed, err := uuid.Parse(rawGoal)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid goal_id")
+			return
+		}
+		goalFilter = &parsed
+	}
+	entries, err := s.ledgerSvc.ListJournalEntries(r.Context(), lid, q.Get("month"), q.Get("action"), q.Get("q"), acctFilter, goalFilter, 500)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

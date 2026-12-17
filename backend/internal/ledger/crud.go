@@ -210,6 +210,7 @@ type UpdateEntryInput struct {
 	Merchant      *string    `json:"merchant,omitempty"`
 	Description   *string    `json:"description,omitempty"`
 	Notes         *string    `json:"notes,omitempty"`
+	GoalID        *string    `json:"goal_id,omitempty"`
 	AmountMinor   *int64     `json:"amount_minor,omitempty"`
 	FromAccountID *uuid.UUID `json:"from_account_id,omitempty"`
 	ToAccountID   *uuid.UUID `json:"to_account_id,omitempty"`
@@ -225,12 +226,13 @@ func (s *Service) UpdateEntry(ctx context.Context, ledgerID, entryID uuid.UUID, 
 	defer tx.Rollback(ctx)
 
 	var curDate, curMerchant, curDesc, curNotes, baseCur string
+	var curGoalID *uuid.UUID
 	err = tx.QueryRow(ctx, `
-		SELECT je.tx_date::text, je.merchant, je.description, je.notes, l.base_currency
+		SELECT je.tx_date::text, je.merchant, je.description, je.notes, je.goal_id, l.base_currency
 		FROM journal_entries je
 		JOIN ledgers l ON l.id = je.ledger_id
 		WHERE je.id = $1 AND je.ledger_id = $2
-	`, entryID, ledgerID).Scan(&curDate, &curMerchant, &curDesc, &curNotes, &baseCur)
+	`, entryID, ledgerID).Scan(&curDate, &curMerchant, &curDesc, &curNotes, &curGoalID, &baseCur)
 	if err != nil {
 		return JournalEntry{}, ErrNotFound
 	}
@@ -247,12 +249,28 @@ func (s *Service) UpdateEntry(ctx context.Context, ledgerID, entryID uuid.UUID, 
 	if in.Notes != nil {
 		curNotes = strings.TrimSpace(*in.Notes)
 	}
+	if in.GoalID != nil {
+		rawG := strings.TrimSpace(*in.GoalID)
+		if rawG == "" {
+			curGoalID = nil
+		} else {
+			parsedG, err := uuid.Parse(rawG)
+			if err != nil {
+				return JournalEntry{}, errors.New("invalid goal_id")
+			}
+			var ok bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM goals WHERE id = $1 AND ledger_id = $2)`, parsedG, ledgerID).Scan(&ok); err != nil || !ok {
+				return JournalEntry{}, errors.New("goal does not belong to this ledger")
+			}
+			curGoalID = &parsedG
+		}
+	}
 
 	if _, err := tx.Exec(ctx, `
 		UPDATE journal_entries
-		SET tx_date = $1, merchant = $2, description = $3, notes = $4
-		WHERE id = $5 AND ledger_id = $6
-	`, curDate, curMerchant, curDesc, curNotes, entryID, ledgerID); err != nil {
+		SET tx_date = $1, merchant = $2, description = $3, notes = $4, goal_id = $5
+		WHERE id = $6 AND ledger_id = $7
+	`, curDate, curMerchant, curDesc, curNotes, curGoalID, entryID, ledgerID); err != nil {
 		return JournalEntry{}, err
 	}
 
