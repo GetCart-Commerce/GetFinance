@@ -97,7 +97,7 @@ export function AuthPage({ pendingInviteToken, onAuthenticated }: AuthPageProps)
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Budi Santoso"
-                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
             )}
@@ -109,7 +109,7 @@ export function AuthPage({ pendingInviteToken, onAuthenticated }: AuthPageProps)
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
             <div>
@@ -121,7 +121,7 @@ export function AuthPage({ pendingInviteToken, onAuthenticated }: AuthPageProps)
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 8 characters"
-                className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
 
@@ -160,15 +160,15 @@ export function AuthPage({ pendingInviteToken, onAuthenticated }: AuthPageProps)
 
         <div className="grid grid-cols-3 gap-2 text-center text-[11px] text-slate-500 dark:text-slate-400">
           <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 p-2.5">
-            <ShieldCheck className="w-4 h-4 mx-auto text-emerald-600 mb-1" />
+            <ShieldCheck className="w-4 h-4 mx-auto text-emerald-600 dark:text-emerald-400 mb-1" />
             Isolated Ledgers
           </div>
           <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 p-2.5">
-            <Users className="w-4 h-4 mx-auto text-emerald-600 mb-1" />
+            <Users className="w-4 h-4 mx-auto text-emerald-600 dark:text-emerald-400 mb-1" />
             Family Wallets
           </div>
           <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 p-2.5">
-            <Sparkles className="w-4 h-4 mx-auto text-emerald-600 mb-1" />
+            <Sparkles className="w-4 h-4 mx-auto text-emerald-600 dark:text-emerald-400 mb-1" />
             BYOK AI &amp; MCP
           </div>
         </div>

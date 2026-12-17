@@ -167,7 +167,7 @@ export function Layout({
                     {l.kind === 'family' ? <Users className="w-4 h-4 shrink-0" /> : <UserIcon className="w-4 h-4 shrink-0" />}
                     <span className="truncate">{l.name}</span>
                   </span>
-                  <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                  <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                     {l.kind}
                   </span>
                 </button>
@@ -192,7 +192,7 @@ export function Layout({
           >
             <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>Can I Buy This?</span>
-            <kbd className="ml-auto text-[10px] bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded">K</kbd>
+            <kbd className="ml-auto text-[10px] bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded">K</kbd>
           </button>
         </div>
 
@@ -244,7 +244,7 @@ export function Layout({
             <div className="relative md:hidden">
               <button
                 onClick={() => setLedgerMenuOpen((v) => !v)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-100 active:scale-[0.98] transition"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 active:scale-[0.98] transition"
               >
                 {activeLedger.kind === 'family' ? (
                   <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -272,7 +272,7 @@ export function Layout({
                         }`}
                       >
                         <span className="truncate">{l.name}</span>
-                        <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                        <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                           {l.kind}
                         </span>
                       </button>
@@ -285,7 +285,7 @@ export function Layout({
             {/* Desktop Page Header Context */}
             <div className="hidden md:flex items-center gap-2 text-sm">
               <span className="font-semibold text-slate-900 dark:text-white">{activeLedger.name}</span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 uppercase font-medium">
+              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase font-medium">
                 {activeLedger.kind} &middot; {activeLedger.role}
               </span>
             </div>

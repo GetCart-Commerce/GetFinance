@@ -228,7 +228,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                           type="button"
                           onClick={() => handleDeleteGoal(g)}
                           title="Delete goal"
-                          className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950 text-rose-600 dark:text-rose-400 cursor-pointer"
+                          className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -274,7 +274,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
               <button
                 type="button"
                 onClick={() => setGoalModalOpen(false)}
-                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
+                className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -288,7 +288,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                   value={goalName}
                   onChange={(e) => setGoalName(e.target.value)}
                   placeholder="e.g. Emergency Fund or Japan Trip"
-                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 text-sm"
                 />
               </div>
 
@@ -303,7 +303,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                     value={goalTarget}
                     onChange={(e) => setGoalTarget(e.target.value)}
                     placeholder="e.g. 50jt or 25000000"
-                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold tabular-nums"
+                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 text-sm font-bold tabular-nums"
                   />
                 </div>
                 <div>
@@ -314,7 +314,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                     type="date"
                     value={goalTargetDate}
                     onChange={(e) => setGoalTargetDate(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
                   />
                 </div>
               </div>
@@ -327,7 +327,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                   <select
                     value={goalBucket}
                     onChange={(e) => setGoalBucket(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
                   >
                     {BUCKET_OPTIONS.map((b) => (
                       <option key={b.value} value={b.value}>{b.label}</option>
@@ -341,7 +341,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                   <select
                     value={goalRisk}
                     onChange={(e) => setGoalRisk(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
                   >
                     {RISK_OPTIONS.map((r) => (
                       <option key={r.value} value={r.value}>{r.label}</option>
@@ -358,7 +358,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                   <select
                     value={goalLinkedAcctId}
                     onChange={(e) => setGoalLinkedAcctId(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
                   >
                     <option value="">None (manual tracking)</option>
                     {assetAccounts.map((a) => (
@@ -378,7 +378,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                     min="0"
                     value={goalYieldPct}
                     onChange={(e) => setGoalYieldPct(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm tabular-nums"
+                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 text-sm tabular-nums"
                   />
                 </div>
               </div>
@@ -391,7 +391,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                   value={goalVehicle}
                   onChange={(e) => setGoalVehicle(e.target.value)}
                   placeholder="e.g. RDPU / SBN / High-yield savings"
-                  className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
                 />
               </div>
             </div>
@@ -406,7 +406,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
               <button
                 type="button"
                 onClick={() => setGoalModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -429,7 +429,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
+            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">Salary Growth &amp; Split Assumptions</h2>
           </div>
           {ledger.role !== 'viewer' && (
@@ -451,7 +451,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
               type="number"
               value={toMajor(form.current_salary_minor)}
               onChange={(e) => setForm({ ...form, current_salary_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
@@ -460,7 +460,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
               type="number"
               value={toMajor(form.target_salary_minor)}
               onChange={(e) => setForm({ ...form, target_salary_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
@@ -469,7 +469,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
               type="number"
               value={toMajor(form.side_income_minor)}
               onChange={(e) => setForm({ ...form, side_income_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
@@ -478,7 +478,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
               type="number"
               value={toMajor(form.partner_income_minor)}
               onChange={(e) => setForm({ ...form, partner_income_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
@@ -487,7 +487,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
               type="number"
               value={toMajor(form.expense_cap_minor)}
               onChange={(e) => setForm({ ...form, expense_cap_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
@@ -501,7 +501,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
                 const g = Math.min(95, Math.max(10, Number(e.target.value) || 70));
                 setForm({ ...form, goal_split_pct: g, parallel_split_pct: 100 - g });
               }}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
@@ -510,7 +510,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
               type="number"
               value={toMajor(form.house_price_minor)}
               onChange={(e) => setForm({ ...form, house_price_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
@@ -519,7 +519,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
               type="number"
               value={toMajor(form.wedding_target_minor)}
               onChange={(e) => setForm({ ...form, wedding_target_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
         </div>
@@ -531,7 +531,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
       {/* 4 Income & Parallel Investing Scenarios */}
       <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
         <div className="flex items-center gap-2 mb-3">
-          <Target className="w-4 h-4 text-emerald-600" />
+          <Target className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">
             4-Scenario Timeline (Goals {form.goal_split_pct}% / Parallel Portfolio {form.parallel_split_pct}%)
           </h2>
@@ -577,7 +577,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsP
       {/* KPR 35% DSR Stress Test */}
       <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
         <div className="flex items-center gap-2 mb-3">
-          <Home className="w-4 h-4 text-emerald-600" />
+          <Home className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">
             KPR Mortgage Stress Test (Max {form.max_dsr_pct}% DSR)
           </h2>

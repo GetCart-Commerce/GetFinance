@@ -175,7 +175,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
         className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4"
       >
         <div className="flex items-center gap-2">
-          <Sliders className="w-4 h-4 text-emerald-600" />
+          <Sliders className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">
             Guardrail Caps for &ldquo;{activeLedger.name}&rdquo;
           </h2>
@@ -187,7 +187,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               type="text"
               value={ledgerName}
               onChange={(e) => setLedgerName(e.target.value)}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
             />
           </div>
           <div>
@@ -196,7 +196,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               type="text"
               value={weeklyCap}
               onChange={(e) => setWeeklyCap(e.target.value)}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
@@ -205,12 +205,12 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               type="text"
               value={monthlyCap}
               onChange={(e) => setMonthlyCap(e.target.value)}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
         </div>
         {activeLedger.role === 'owner' && (
-          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
+          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
             Save Guardrail Caps
           </button>
         )}
@@ -224,7 +224,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-emerald-600" />
+            <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">Outbound BYOK AI Model</h2>
           </div>
           {existingAI && (
@@ -250,7 +250,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
                 if (p === 'anthropic') setAiModel('claude-3-5-haiku-latest');
                 if (p === 'ollama') setAiModel('llama3.2');
               }}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
             >
               <option value="openai">OpenAI (or OpenAI-compatible)</option>
               <option value="gemini">Google Gemini</option>
@@ -265,7 +265,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               required
               value={aiModel}
               onChange={(e) => setAiModel(e.target.value)}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
             />
           </div>
           <div>
@@ -275,7 +275,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               value={aiKey}
               onChange={(e) => setAiKey(e.target.value)}
               placeholder={aiProvider === 'ollama' ? 'Optional for Ollama' : 'sk-... / AIza...'}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
             />
           </div>
           <div>
@@ -285,20 +285,20 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               value={aiBaseUrl}
               onChange={(e) => setAiBaseUrl(e.target.value)}
               placeholder="e.g. http://localhost:11434"
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
             />
           </div>
         </div>
 
         <div className="flex gap-2">
-          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
+          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
             Save AI Provider
           </button>
           {existingAI && (
             <button
               type="button"
               onClick={handleDeleteAI}
-              className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 text-xs font-semibold cursor-pointer"
             >
               Disconnect
             </button>
@@ -310,7 +310,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
       {/* Inbound Scoped API Keys + MCP Server */}
       <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
         <div className="flex items-center gap-2">
-          <KeyRound className="w-4 h-4 text-emerald-600" />
+          <KeyRound className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">Inbound External AI &amp; MCP Access</h2>
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -324,7 +324,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               value={keyName}
               onChange={(e) => setKeyName(e.target.value)}
               placeholder="Key label (e.g. Claude Desktop)"
-              className="flex-1 rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              className="flex-1 rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
             />
             <label className="inline-flex items-center gap-1.5 px-2 text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
@@ -375,16 +375,16 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               <button
                 type="button"
                 onClick={() => copyStr(newlyCreatedKey)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold shrink-0 cursor-pointer"
               >
-                {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 {copiedKey ? 'Copied' : 'Copy'}
               </button>
             </div>
           </div>
         )}
 
-        {keyMsg && <div className="text-xs text-rose-600">{keyMsg}</div>}
+        {keyMsg && <div className="text-xs text-rose-600 dark:text-rose-400">{keyMsg}</div>}
 
         {keys.length > 0 && (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -395,11 +395,11 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
                     {k.name}{' '}
                     <code className="ml-1 text-[11px] text-slate-400">{k.key_prefix}...</code>
                   </div>
-                  <div className="text-[11px] text-slate-500">Scopes: {k.scopes.join(', ')}</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">Scopes: {k.scopes.join(', ')}</div>
                 </div>
                 <button
                   onClick={() => handleRevokeKey(k.id)}
-                  className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 cursor-pointer"
+                  className="p-2 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 cursor-pointer"
                   aria-label="Revoke API key"
                 >
                   <Trash2 className="w-4 h-4" />

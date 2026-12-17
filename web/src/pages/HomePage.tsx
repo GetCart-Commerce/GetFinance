@@ -187,7 +187,7 @@ export function HomePage({
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Net Worth</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
+            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
             {formatMinor(summary.net_worth_minor, ccy, true)}
@@ -202,7 +202,7 @@ export function HomePage({
         >
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Liquid Cash</span>
-            <Landmark className="w-4 h-4 text-sky-600" />
+            <Landmark className="w-4 h-4 text-sky-600 dark:text-sky-400" />
           </div>
           <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
             {formatMinor(summary.liquid_cash_minor, ccy, true)}
@@ -217,7 +217,7 @@ export function HomePage({
         >
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Investments</span>
-            <TrendingUp className="w-4 h-4 text-violet-600" />
+            <TrendingUp className="w-4 h-4 text-violet-600 dark:text-violet-400" />
           </div>
           <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
             {formatMinor(summary.investment_assets_minor, ccy, true)}
@@ -230,7 +230,7 @@ export function HomePage({
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>CC &amp; Debt</span>
-            <CreditCard className="w-4 h-4 text-rose-500" />
+            <CreditCard className="w-4 h-4 text-rose-500 dark:text-rose-400" />
           </div>
           <div className={`text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 ${summary.total_liabilities_minor > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
             {formatMinor(summary.total_liabilities_minor, ccy, true)}
@@ -284,7 +284,7 @@ export function HomePage({
           <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <PieChart className="w-4 h-4 text-emerald-600" />
+                <PieChart className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white">Asset Allocation</h2>
               </div>
               <span className="text-xs font-bold tabular-nums text-slate-600 dark:text-slate-300">
@@ -330,7 +330,7 @@ export function HomePage({
       {summary.ledger.kind === 'family' && summary.member_contributions && summary.member_contributions.length > 0 && (
         <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
           <div className="flex items-center gap-2 mb-3">
-            <Users className="w-4 h-4 text-emerald-600" />
+            <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">Family Member Contributions ({month})</h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -413,7 +413,7 @@ export function HomePage({
           </div>
           {recentEntries.length === 0 ? (
             <div className="text-center py-8 text-xs text-slate-500 dark:text-slate-400">
-              No entries yet. Tap <span className="font-semibold text-emerald-600">+</span> to log your first entry or import a bank statement.
+              No entries yet. Tap <span className="font-semibold text-emerald-700 dark:text-emerald-400">+</span> to log your first entry or import a bank statement.
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">

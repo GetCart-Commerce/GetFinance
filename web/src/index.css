@@ -8,6 +8,14 @@
     --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
   }
 
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
   html, body {
     font-family: var(--font-sans);
     overscroll-behavior-y: none;
@@ -16,6 +24,27 @@
 
   h1, h2, h3 {
     font-family: var(--font-display);
+  }
+
+  input, select, textarea {
+    color: #0f172a;
+  }
+
+  input::placeholder, textarea::placeholder {
+    color: #94a3b8;
+  }
+
+  .dark input, .dark select, .dark textarea {
+    color: #f1f5f9;
+  }
+
+  .dark input::placeholder, .dark textarea::placeholder {
+    color: #64748b;
+  }
+
+  .dark select option, .dark select optgroup {
+    background-color: #0f172a;
+    color: #f1f5f9;
   }
 }
 

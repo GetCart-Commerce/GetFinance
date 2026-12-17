@@ -317,7 +317,7 @@ export function ActivityPage({
                     type="button"
                     disabled={busyId === entry.id}
                     onClick={() => handleDeleteEntry(entry)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
                     <span>Delete</span>
@@ -333,19 +333,19 @@ export function ActivityPage({
                     type="date"
                     value={editDate}
                     onChange={(e) => setEditDate(e.target.value)}
-                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
                   />
                   <input
                     value={editMerchant}
                     onChange={(e) => setEditMerchant(e.target.value)}
                     placeholder="Merchant"
-                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
                   />
                   <input
                     value={editDesc}
                     onChange={(e) => setEditDesc(e.target.value)}
                     placeholder="Description"
-                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 sm:col-span-2"
+                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 sm:col-span-2"
                   />
                   {canEditLines(entry) && (
                     <input
@@ -353,7 +353,7 @@ export function ActivityPage({
                       value={editAmount}
                       onChange={(e) => setEditAmount(e.target.value)}
                       placeholder={`Amount (${ccy})`}
-                      className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums sm:col-span-2"
+                      className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums sm:col-span-2"
                     />
                   )}
                 </div>
@@ -361,7 +361,7 @@ export function ActivityPage({
                   <button
                     type="button"
                     onClick={() => setEditId(null)}
-                    className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-semibold cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -369,7 +369,7 @@ export function ActivityPage({
                     type="button"
                     disabled={busyId === entry.id}
                     onClick={() => handleSaveEntry(entry)}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
                   >
                     {busyId === entry.id ? 'Saving...' : 'Save'}
                   </button>
@@ -427,7 +427,7 @@ export function ActivityPage({
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
               showFilters || activeFilterCount > 0
                 ? 'bg-emerald-600 text-white border-emerald-600'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -445,7 +445,7 @@ export function ActivityPage({
             value={query}
             onChange={(e) => onChangeQuery(e.target.value)}
             placeholder="Search merchant or description..."
-            className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
         </div>
         <div className="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0">
@@ -456,7 +456,7 @@ export function ActivityPage({
               className={`px-3 py-2 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer ${
                 actionFilter === a.key
                   ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
               {a.label}
@@ -519,7 +519,7 @@ export function ActivityPage({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Account / Wallet</label>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Account / Wallet</label>
               <select
                 value={effectiveAccountId}
                 onChange={(e) => {
@@ -527,7 +527,7 @@ export function ActivityPage({
                   setLocalAccountId(v);
                   onChangeAccountFilter?.(v);
                 }}
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
               >
                 <option value="">All accounts</option>
                 {walletAccounts.map((a) => (
@@ -539,11 +539,11 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Category</label>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Category</label>
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
               >
                 <option value="">All categories</option>
                 {categoryAccounts.map((c) => (
@@ -555,11 +555,11 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Budget Status</label>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Budget Status</label>
               <select
                 value={budgetStatus}
                 onChange={(e) => setBudgetStatus(e.target.value as BudgetStatusFilter)}
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
               >
                 <option value="all">All categories</option>
                 <option value="over">Over budget (&gt;100%)</option>
@@ -570,11 +570,11 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Source</label>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Source</label>
               <select
                 value={sourceFilter}
                 onChange={(e) => setSourceFilter(e.target.value)}
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
               >
                 <option value="">All sources</option>
                 <option value="manual">Manual</option>
@@ -586,41 +586,41 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Min Amount ({ccy})</label>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Min Amount ({ccy})</label>
               <input
                 value={minAmountInput}
                 onChange={(e) => setMinAmountInput(e.target.value)}
                 placeholder="e.g. 50k"
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Max Amount ({ccy})</label>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Max Amount ({ccy})</label>
               <input
                 value={maxAmountInput}
                 onChange={(e) => setMaxAmountInput(e.target.value)}
                 placeholder="e.g. 1jt"
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">From Date</label>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">From Date</label>
               <input
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Sort By</label>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Sort By</label>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortByMode)}
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
               >
                 <option value="date_desc">Newest first</option>
                 <option value="date_asc">Oldest first</option>
@@ -631,12 +631,12 @@ export function ActivityPage({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">To Date</label>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">To Date</label>
               <input
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
               />
             </div>
           </div>
@@ -665,7 +665,7 @@ export function ActivityPage({
           {categoryId && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-xs font-semibold text-sky-800 dark:text-sky-300">
               <span>Category: {activeCategoryObj ? activeCategoryObj.name : categoryId.slice(0, 8)}</span>
-              <button type="button" onClick={() => setCategoryId('')} className="p-0.5 rounded-full hover:bg-sky-200/70 cursor-pointer">
+              <button type="button" onClick={() => setCategoryId('')} className="p-0.5 rounded-full hover:bg-sky-200/70 dark:hover:bg-sky-900/70 cursor-pointer">
                 <X className="w-3 h-3" />
               </button>
             </span>
@@ -673,7 +673,7 @@ export function ActivityPage({
           {budgetStatus !== 'all' && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-300">
               <span>Budget: {budgetStatus}</span>
-              <button type="button" onClick={() => setBudgetStatus('all')} className="p-0.5 rounded-full hover:bg-amber-200/70 cursor-pointer">
+              <button type="button" onClick={() => setBudgetStatus('all')} className="p-0.5 rounded-full hover:bg-amber-200/70 dark:hover:bg-amber-900/70 cursor-pointer">
                 <X className="w-3 h-3" />
               </button>
             </span>
@@ -681,7 +681,7 @@ export function ActivityPage({
           {sourceFilter && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
               <span>Source: {sourceFilter}</span>
-              <button type="button" onClick={() => setSourceFilter('')} className="p-0.5 rounded-full hover:bg-slate-200 cursor-pointer">
+              <button type="button" onClick={() => setSourceFilter('')} className="p-0.5 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">
                 <X className="w-3 h-3" />
               </button>
             </span>
@@ -698,7 +698,7 @@ export function ActivityPage({
                   setMinAmountInput('');
                   setMaxAmountInput('');
                 }}
-                className="p-0.5 rounded-full hover:bg-slate-200 cursor-pointer"
+                className="p-0.5 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -713,7 +713,7 @@ export function ActivityPage({
                   setDateFrom('');
                   setDateTo('');
                 }}
-                className="p-0.5 rounded-full hover:bg-slate-200 cursor-pointer"
+                className="p-0.5 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>

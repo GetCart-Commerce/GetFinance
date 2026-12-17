@@ -111,7 +111,7 @@ export function AffordabilitySheet({ open, onClose, ledger, month, accounts }: A
           <button
             onClick={onClose}
             aria-label="Close Affordability Check"
-            className="p-2 rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-5 h-5" />
           </button>
@@ -128,7 +128,7 @@ export function AffordabilitySheet({ open, onClose, ledger, month, accounts }: A
                 value={itemName}
                 onChange={(e) => setItemName(e.target.value)}
                 placeholder="e.g. Mechanical keyboard, weekend trip"
-                className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
 
@@ -143,7 +143,7 @@ export function AffordabilitySheet({ open, onClose, ledger, month, accounts }: A
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
                   placeholder="e.g. 850k or 2.5jt"
-                  className="w-full rounded-xl px-3.5 py-2.5 text-sm font-bold tabular-nums bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-xl px-3.5 py-2.5 text-sm font-bold tabular-nums bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   required
                 />
               </div>
@@ -154,7 +154,7 @@ export function AffordabilitySheet({ open, onClose, ledger, month, accounts }: A
                 <select
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 >
                   <option value="">Any category</option>
                   {expenseAccounts.map((a) => (
@@ -178,7 +178,7 @@ export function AffordabilitySheet({ open, onClose, ledger, month, accounts }: A
                 type="button"
                 onClick={runAskAI}
                 disabled={askingAI || amountMinor <= 0}
-                className="px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold text-sm flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="px-4 py-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:hover:bg-emerald-900/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold text-sm flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>{askingAI ? '...' : 'AI Counsel'}</span>
@@ -250,7 +250,7 @@ export function AffordabilitySheet({ open, onClose, ledger, month, accounts }: A
                   <Sparkles className="w-3.5 h-3.5" />
                   Advisor Note
                 </span>
-                <span className="text-[10px] uppercase text-slate-500">{usedAI ? 'BYOK LLM' : 'Deterministic'}</span>
+                <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400">{usedAI ? 'BYOK LLM' : 'Deterministic'}</span>
               </div>
               <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">{aiAdvice}</p>
             </div>
