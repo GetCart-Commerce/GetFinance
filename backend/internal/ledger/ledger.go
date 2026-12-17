@@ -52,6 +52,7 @@ type Account struct {
 	Subtype            string    `json:"subtype"`
 	Currency           string    `json:"currency"`
 	MonthlyBudgetMinor int64     `json:"monthly_budget_minor"`
+	SortOrder          int       `json:"sort_order"`
 	IsArchived         bool      `json:"is_archived"`
 	BalanceMinor       int64     `json:"balance_minor"`      // native currency signed sum
 	BaseBalanceMinor   int64     `json:"base_balance_minor"` // base currency signed sum
@@ -503,14 +504,14 @@ func (s *Service) UpdateMemberRole(ctx context.Context, ledgerID, targetUserID u
 
 func (s *Service) ListAccounts(ctx context.Context, ledgerID uuid.UUID) ([]Account, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT a.id, a.ledger_id, a.name, a.account_type, a.subtype, a.currency, a.monthly_budget_minor, a.is_archived,
+		SELECT a.id, a.ledger_id, a.name, a.account_type, a.subtype, a.currency, a.monthly_budget_minor, a.sort_order, a.is_archived,
 		       COALESCE(SUM(jl.amount_minor), 0) AS bal,
 		       COALESCE(SUM(jl.base_amount_minor), 0) AS base_bal
 		FROM accounts a
 		LEFT JOIN journal_lines jl ON jl.account_id = a.id
 		WHERE a.ledger_id = $1 AND a.is_archived = FALSE
 		GROUP BY a.id
-		ORDER BY a.account_type, a.name
+		ORDER BY CASE WHEN a.sort_order > 0 THEN 0 ELSE 1 END, a.sort_order ASC, a.account_type, a.name
 	`, ledgerID)
 	if err != nil {
 		return nil, err
@@ -519,7 +520,7 @@ func (s *Service) ListAccounts(ctx context.Context, ledgerID uuid.UUID) ([]Accou
 	out := make([]Account, 0)
 	for rows.Next() {
 		var a Account
-		if err := rows.Scan(&a.ID, &a.LedgerID, &a.Name, &a.AccountType, &a.Subtype, &a.Currency, &a.MonthlyBudgetMinor, &a.IsArchived, &a.BalanceMinor, &a.BaseBalanceMinor); err != nil {
+		if err := rows.Scan(&a.ID, &a.LedgerID, &a.Name, &a.AccountType, &a.Subtype, &a.Currency, &a.MonthlyBudgetMinor, &a.SortOrder, &a.IsArchived, &a.BalanceMinor, &a.BaseBalanceMinor); err != nil {
 			return nil, err
 		}
 		out = append(out, a)

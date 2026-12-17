@@ -24,6 +24,7 @@ export interface Account {
   subtype: string;
   currency: string;
   monthly_budget_minor: number;
+  sort_order?: number;
   is_archived: boolean;
   balance_minor: number;
   base_balance_minor: number;
@@ -347,6 +348,11 @@ export const api = {
     request<{ revaluation_entries: number }>(`/api/v1/ledgers/${ledgerId}/prices`, { method: 'POST', body: JSON.stringify(body) }),
   archiveAccount: (ledgerId: string, accountId: string) =>
     request<unknown>(`/api/v1/ledgers/${ledgerId}/accounts/${accountId}/archive`, { method: 'POST' }),
+  reorderAccounts: (ledgerId: string, accountIds: string[]) =>
+    request<{ reordered: number }>(`/api/v1/ledgers/${ledgerId}/accounts/order`, {
+      method: 'PUT',
+      body: JSON.stringify({ account_ids: accountIds }),
+    }),
   updateAccount: (ledgerId: string, accountId: string, body: { name?: string; subtype?: string; monthly_budget_minor?: number }) =>
     request<Account>(`/api/v1/ledgers/${ledgerId}/accounts/${accountId}`, { method: 'PATCH', body: JSON.stringify(body) }),
   reconcileAccount: (

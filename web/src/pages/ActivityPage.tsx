@@ -100,10 +100,7 @@ export function ActivityPage({
   const effectiveAccountId = accountFilter || localAccountId;
 
   const walletAccounts = useMemo(
-    () =>
-      accounts
-        .filter((a) => a.account_type === 'asset' || a.account_type === 'liability')
-        .sort((a, b) => a.name.localeCompare(b.name)),
+    () => accounts.filter((a) => a.account_type === 'asset' || a.account_type === 'liability'),
     [accounts],
   );
   const categoryAccounts = useMemo(

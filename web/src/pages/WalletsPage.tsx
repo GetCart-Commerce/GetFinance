@@ -18,6 +18,10 @@ import {
   ChevronDown,
   ChevronUp,
   Tag,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  GripVertical,
 } from 'lucide-react';
 import { api, type Account, type Holding, type Instrument, type Ledger, type ParsedStatement } from '../lib/api';
 import { formatMinor, formatQuantity, getInstrument, parseHumanAmountToMinor, setInstruments as registerInstruments, todayISO } from '../lib/format';
@@ -465,9 +469,55 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
     setTimeout(() => setCopiedInvite(false), 1800);
   };
 
+  // Customizable wallet & "Pay From" order
+  const [showReorder, setShowReorder] = useState(false);
+  const [reorderIds, setReorderIds] = useState<string[]>([]);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [reorderBusy, setReorderBusy] = useState(false);
+  const [reorderErr, setReorderErr] = useState('');
+
+  const openReorder = () => {
+    const wallets = accounts.filter((a) => a.account_type === 'asset' || a.account_type === 'liability');
+    setReorderIds(wallets.map((a) => a.id));
+    setReorderErr('');
+    setDragIdx(null);
+    setShowReorder(true);
+  };
+
+  const moveReorderItem = (from: number, to: number) => {
+    if (to < 0 || to >= reorderIds.length || from === to) return;
+    setReorderIds((prev) => {
+      const next = [...prev];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return next;
+    });
+  };
+
+  const handleSaveOrder = async () => {
+    if (reorderIds.length === 0) return;
+    setReorderBusy(true);
+    setReorderErr('');
+    try {
+      await api.reorderAccounts(activeLedger.id, reorderIds);
+      setShowReorder(false);
+      loadHoldings();
+      onRefreshAll();
+    } catch (err) {
+      setReorderErr(err instanceof Error ? err.message : 'Failed to save wallet order');
+    } finally {
+      setReorderBusy(false);
+    }
+  };
+
+  const hasCustomOrder = useMemo(
+    () => accounts.some((a) => (a.sort_order ?? 0) > 0),
+    [accounts],
+  );
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Wallets &amp; Imports</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -475,13 +525,24 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
           </p>
         </div>
         {activeLedger.role !== 'viewer' && (
-          <button
-            onClick={() => setShowAddAccount((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Account</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openReorder}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+            >
+              <ArrowUpDown className="w-3.5 h-3.5" />
+              <span>Reorder</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddAccount((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Account</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -575,7 +636,9 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
 
       {/* 1. Liquid Cash & Bank (Top Priority) */}
       {(() => {
-        const allLiquid = [...groupedAccounts.liquid].sort((a, b) => b.base_balance_minor - a.base_balance_minor);
+        const allLiquid = hasCustomOrder
+          ? [...groupedAccounts.liquid]
+          : [...groupedAccounts.liquid].sort((a, b) => b.base_balance_minor - a.base_balance_minor);
         const visibleLiquid = showEmpty ? allLiquid : allLiquid.filter((a) => a.balance_minor !== 0 || a.base_balance_minor !== 0);
         const hiddenLiquidCount = allLiquid.length - visibleLiquid.length;
         const liquidTotal = allLiquid.reduce((s, a) => s + a.base_balance_minor, 0);
@@ -689,7 +752,9 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
 
       {/* 2. Holdings in native units (Stocks, Crypto, Metals) */}
       {(() => {
-        const sortedHoldings = [...nonFiatHoldings].sort((a, b) => b.market_value_minor - a.market_value_minor);
+        const sortedHoldings = hasCustomOrder
+          ? [...nonFiatHoldings]
+          : [...nonFiatHoldings].sort((a, b) => b.market_value_minor - a.market_value_minor);
         const holdingsTotal = sortedHoldings.reduce((s, h) => s + h.market_value_minor, 0);
         return (
           <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
@@ -1147,6 +1212,111 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
         </div>
       )}
 
+      {/* Customize Wallet & "Pay From" Order Modal */}
+      {showReorder && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full sm:max-w-lg max-h-[85vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Customize Wallet &amp; &quot;Pay From&quot; Order</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Drag or tap arrows to reorder. The top wallet becomes your default &quot;Pay From&quot; option in Quick Entry.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReorder(false)}
+                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-2xl">
+              {reorderIds.map((id, idx) => {
+                const a = accounts.find((x) => x.id === id);
+                if (!a) return null;
+                return (
+                  <div
+                    key={id}
+                    draggable
+                    onDragStart={() => setDragIdx(idx)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragIdx !== null && dragIdx !== idx) {
+                        moveReorderItem(dragIdx, idx);
+                        setDragIdx(idx);
+                      }
+                    }}
+                    onDragEnd={() => setDragIdx(null)}
+                    className={`px-3 py-2.5 flex items-center justify-between gap-2 bg-white dark:bg-slate-900 ${
+                      dragIdx === idx ? 'opacity-60 bg-emerald-50/60 dark:bg-emerald-950/40' : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <GripVertical className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0 cursor-grab" />
+                      <span className="w-6 text-center text-[11px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
+                        #{idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{a.name}</div>
+                        <div className="text-[11px] text-slate-400 uppercase">
+                          {a.currency} &middot; {a.subtype} &middot;{' '}
+                          {formatMinor(a.account_type === 'liability' ? -a.base_balance_minor : a.base_balance_minor, ccy)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveReorderItem(idx, idx - 1)}
+                        aria-label={`Move ${a.name} up`}
+                        className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === reorderIds.length - 1}
+                        onClick={() => moveReorderItem(idx, idx + 1)}
+                        aria-label={`Move ${a.name} down`}
+                        className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {reorderErr && (
+              <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-2.5 rounded-xl">
+                {reorderErr}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowReorder(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={reorderBusy}
+                onClick={handleSaveOrder}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {reorderBusy ? 'Saving...' : 'Save Order'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Bank Statement PDF & CSV Importer */}
       <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">

@@ -348,5 +348,25 @@ func TestHoldingsInstrumentsAndRevalue(t *testing.T) {
 	if resp.StatusCode != 404 {
 		t.Fatalf("expected 404 on deleting already-deleted goal, got %d", resp.StatusCode)
 	}
+
+	// Reorder accounts: put BTC holding first, then checking
+	resp, raw = doJSON(t, c, "PUT", api+"/accounts/order", map[string]any{
+		"account_ids": []string{btc.String(), checking.String()},
+	}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("reorder accounts failed (%d): %s", resp.StatusCode, raw)
+	}
+	_, raw = doJSON(t, c, "GET", api+"/accounts", nil, nil)
+	var orderedAccts struct {
+		Accounts []struct {
+			ID        string `json:"id"`
+			SortOrder int    `json:"sort_order"`
+		} `json:"accounts"`
+	}
+	_ = json.Unmarshal(raw, &orderedAccts)
+	if len(orderedAccts.Accounts) < 2 || orderedAccts.Accounts[0].ID != btc.String() || orderedAccts.Accounts[1].ID != checking.String() {
+		t.Fatalf("expected custom order [btc, checking], got %+v", orderedAccts.Accounts[:min(3, len(orderedAccts.Accounts))])
+	}
 }
+
 

@@ -339,3 +339,25 @@ func (s *Service) DeleteEntry(ctx context.Context, ledgerID, entryID uuid.UUID) 
 	}
 	return nil
 }
+
+// ReorderAccounts persists a 1-based custom sort_order for the given accounts in the ledger.
+func (s *Service) ReorderAccounts(ctx context.Context, ledgerID uuid.UUID, accountIDs []uuid.UUID) error {
+	if len(accountIDs) == 0 {
+		return errors.New("account_ids cannot be empty")
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	for i, aid := range accountIDs {
+		if _, err := tx.Exec(ctx, `
+			UPDATE accounts SET sort_order = $1 WHERE id = $2 AND ledger_id = $3
+		`, i+1, aid, ledgerID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}
+

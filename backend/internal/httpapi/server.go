@@ -107,6 +107,7 @@ func (s *Server) Router() http.Handler {
 
 				lr.Get("/accounts", s.handleListAccounts)
 				lr.Post("/accounts", s.handleCreateAccount)
+				lr.Put("/accounts/order", s.handleReorderAccounts)
 				lr.Patch("/accounts/{accountID}", s.handleUpdateAccount)
 				lr.Post("/accounts/{accountID}/reconcile", s.handleReconcileAccount)
 				lr.Post("/accounts/{accountID}/archive", s.handleArchiveAccount)
@@ -1369,4 +1370,24 @@ func (s *Server) handleDeleteEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": true})
 }
+
+func (s *Server) handleReorderAccounts(w http.ResponseWriter, r *http.Request) {
+	lid, ok := s.authorizeLedger(w, r, "editor", "write")
+	if !ok {
+		return
+	}
+	var in struct {
+		AccountIDs []uuid.UUID `json:"account_ids"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	if err := s.ledgerSvc.ReorderAccounts(r.Context(), lid, in.AccountIDs); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"reordered": len(in.AccountIDs)})
+}
+
 

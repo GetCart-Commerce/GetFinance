@@ -205,7 +205,7 @@ func (s *Service) ListHoldings(ctx context.Context, ledgerID uuid.UUID) ([]Holdi
 		) p ON TRUE
 		WHERE a.ledger_id = $1 AND a.account_type = 'asset' AND a.is_archived = FALSE AND a.currency <> $2
 		GROUP BY a.id, p.price_micros, p.price_date
-		ORDER BY a.name
+		ORDER BY CASE WHEN a.sort_order > 0 THEN 0 ELSE 1 END, a.sort_order ASC, a.name
 	`, ledgerID, base)
 	if err != nil {
 		return nil, err
