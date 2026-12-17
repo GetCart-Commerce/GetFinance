@@ -874,7 +874,7 @@ func (s *Service) GetJournalEntry(ctx context.Context, ledgerID, entryID uuid.UU
 	return e, rows.Err()
 }
 
-func (s *Service) ListJournalEntries(ctx context.Context, ledgerID uuid.UUID, month, action, search string, limit int) ([]JournalEntry, error) {
+func (s *Service) ListJournalEntries(ctx context.Context, ledgerID uuid.UUID, month, action, search string, accountID *uuid.UUID, limit int) ([]JournalEntry, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
@@ -901,6 +901,11 @@ func (s *Service) ListJournalEntries(ctx context.Context, ledgerID uuid.UUID, mo
 	if search != "" {
 		query += fmt.Sprintf(" AND (je.merchant ILIKE $%d OR je.description ILIKE $%d)", idx, idx)
 		args = append(args, "%"+search+"%")
+		idx++
+	}
+	if accountID != nil && *accountID != uuid.Nil {
+		query += fmt.Sprintf(" AND EXISTS (SELECT 1 FROM journal_lines jl WHERE jl.entry_id = je.id AND jl.account_id = $%d)", idx)
+		args = append(args, *accountID)
 		idx++
 	}
 	query += fmt.Sprintf(" ORDER BY je.tx_date DESC, je.created_at DESC LIMIT $%d", idx)

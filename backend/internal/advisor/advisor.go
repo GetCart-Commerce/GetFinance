@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -35,6 +37,7 @@ type Goal struct {
 	Name             string      `json:"name"`
 	BucketKind       string      `json:"bucket_kind"`
 	TargetMinor      int64       `json:"target_minor"`
+	TargetDate       *string     `json:"target_date,omitempty"`
 	FundedMinor      int64       `json:"funded_minor"`
 	RemainingMinor   int64       `json:"remaining_minor"`
 	PercentFunded    float64     `json:"percent_funded"`
@@ -230,7 +233,7 @@ func (s *Service) GetGoalsOverview(ctx context.Context, ledgerID uuid.UUID) (Goa
 	}
 
 	gRows, err := s.pool.Query(ctx, `
-		SELECT id, ledger_id, name, bucket_kind, target_minor, expected_yield_bps, risk_tier, vehicle_note, linked_account_ids
+		SELECT id, ledger_id, name, bucket_kind, target_minor, target_date, expected_yield_bps, risk_tier, vehicle_note, linked_account_ids
 		FROM goals
 		WHERE ledger_id = $1
 		ORDER BY created_at ASC
@@ -243,8 +246,13 @@ func (s *Service) GetGoalsOverview(ctx context.Context, ledgerID uuid.UUID) (Goa
 	var ov GoalsOverview
 	for gRows.Next() {
 		var g Goal
-		if err := gRows.Scan(&g.ID, &g.LedgerID, &g.Name, &g.BucketKind, &g.TargetMinor, &g.ExpectedYieldBps, &g.RiskTier, &g.VehicleNote, &g.LinkedAccountIDs); err != nil {
+		var targetDate *time.Time
+		if err := gRows.Scan(&g.ID, &g.LedgerID, &g.Name, &g.BucketKind, &g.TargetMinor, &targetDate, &g.ExpectedYieldBps, &g.RiskTier, &g.VehicleNote, &g.LinkedAccountIDs); err != nil {
 			return GoalsOverview{}, err
+		}
+		if targetDate != nil {
+			formatted := targetDate.Format("2006-01-02")
+			g.TargetDate = &formatted
 		}
 		for _, aid := range g.LinkedAccountIDs {
 			g.FundedMinor += balByID[aid]
@@ -403,21 +411,64 @@ func (s *Service) UpdatePlannerProfile(ctx context.Context, p PlannerProfile) (P
 }
 
 func (s *Service) UpsertGoal(ctx context.Context, ledgerID uuid.UUID, g Goal) (Goal, error) {
+	g.Name = strings.TrimSpace(g.Name)
+	if g.Name == "" {
+		return Goal{}, fmt.Errorf("goal name is required")
+	}
+	if g.TargetMinor < 0 {
+		return Goal{}, fmt.Errorf("target_minor cannot be negative")
+	}
+	if g.BucketKind == "" {
+		g.BucketKind = "custom"
+	}
+	if g.RiskTier == "" {
+		g.RiskTier = "low"
+	}
+	if g.LinkedAccountIDs == nil {
+		g.LinkedAccountIDs = []uuid.UUID{}
+	}
+	var targetDateArg *string
+	if g.TargetDate != nil && strings.TrimSpace(*g.TargetDate) != "" {
+		td := strings.TrimSpace(*g.TargetDate)
+		if _, err := time.Parse("2006-01-02", td); err != nil {
+			return Goal{}, fmt.Errorf("target_date must be YYYY-MM-DD")
+		}
+		targetDateArg = &td
+	}
+	g.TargetDate = targetDateArg
+
 	if g.ID == uuid.Nil {
 		err := s.pool.QueryRow(ctx, `
-			INSERT INTO goals (ledger_id, name, bucket_kind, target_minor, expected_yield_bps, risk_tier, vehicle_note, linked_account_ids)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+			INSERT INTO goals (ledger_id, name, bucket_kind, target_minor, target_date, expected_yield_bps, risk_tier, vehicle_note, linked_account_ids)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
 			RETURNING id
-		`, ledgerID, g.Name, g.BucketKind, g.TargetMinor, g.ExpectedYieldBps, g.RiskTier, g.VehicleNote, g.LinkedAccountIDs).Scan(&g.ID)
+		`, ledgerID, g.Name, g.BucketKind, g.TargetMinor, targetDateArg, g.ExpectedYieldBps, g.RiskTier, g.VehicleNote, g.LinkedAccountIDs).Scan(&g.ID)
 		g.LedgerID = ledgerID
 		return g, err
 	}
-	_, err := s.pool.Exec(ctx, `
-		UPDATE goals SET name=$3, target_minor=$4, expected_yield_bps=$5, risk_tier=$6, vehicle_note=$7, linked_account_ids=$8
+	cmd, err := s.pool.Exec(ctx, `
+		UPDATE goals SET name=$3, bucket_kind=$4, target_minor=$5, target_date=$6, expected_yield_bps=$7, risk_tier=$8, vehicle_note=$9, linked_account_ids=$10
 		WHERE id=$1 AND ledger_id=$2
-	`, g.ID, ledgerID, g.Name, g.TargetMinor, g.ExpectedYieldBps, g.RiskTier, g.VehicleNote, g.LinkedAccountIDs)
+	`, g.ID, ledgerID, g.Name, g.BucketKind, g.TargetMinor, targetDateArg, g.ExpectedYieldBps, g.RiskTier, g.VehicleNote, g.LinkedAccountIDs)
+	if err != nil {
+		return g, err
+	}
+	if cmd.RowsAffected() == 0 {
+		return g, ledger.ErrNotFound
+	}
 	g.LedgerID = ledgerID
-	return g, err
+	return g, nil
+}
+
+func (s *Service) DeleteGoal(ctx context.Context, ledgerID, goalID uuid.UUID) error {
+	cmd, err := s.pool.Exec(ctx, `DELETE FROM goals WHERE id = $1 AND ledger_id = $2`, goalID, ledgerID)
+	if err != nil {
+		return err
+	}
+	if cmd.RowsAffected() == 0 {
+		return ledger.ErrNotFound
+	}
+	return nil
 }
 
 func abs64(v int64) int64 {

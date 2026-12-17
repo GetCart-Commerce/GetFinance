@@ -47,6 +47,7 @@ export function App() {
 
   const [actionFilter, setActionFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [accountFilter, setAccountFilter] = useState('');
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [affordabilityOpen, setAffordabilityOpen] = useState(false);
@@ -174,7 +175,7 @@ export function App() {
 
   const loadLedgerData = useCallback(async () => {
     if (!activeLedger) return;
-    if (skipInitialLedgerFetch.current && !actionFilter && !searchQuery) {
+    if (skipInitialLedgerFetch.current && !actionFilter && !searchQuery && !accountFilter) {
       skipInitialLedgerFetch.current = false;
       return;
     }
@@ -191,7 +192,7 @@ export function App() {
     if (cached) {
       setSummary(cached.summary);
       setAccounts(cached.accounts);
-      if (!actionFilter && !searchQuery) setEntries(cached.entries);
+      if (!actionFilter && !searchQuery && !accountFilter) setEntries(cached.entries);
     }
 
     if (!navigator.onLine) return;
@@ -199,7 +200,12 @@ export function App() {
     // summary already contains accounts, cutting redundant API calls in half
     const [sumR, entriesR] = await Promise.allSettled([
       api.getSummary(lid, month),
-      api.listEntries(lid, { month, action: actionFilter || undefined, q: searchQuery || undefined }),
+      api.listEntries(lid, {
+        month,
+        action: actionFilter || undefined,
+        q: searchQuery || undefined,
+        account_id: accountFilter || undefined,
+      }),
     ]);
 
     if (sumR.status === 'fulfilled') {
@@ -221,14 +227,14 @@ export function App() {
 
     if (entriesR.status === 'fulfilled') setEntries(entriesR.value.entries || []);
 
-    if (!actionFilter && !searchQuery && sumR.status === 'fulfilled' && entriesR.status === 'fulfilled') {
+    if (!actionFilter && !searchQuery && !accountFilter && sumR.status === 'fulfilled' && entriesR.status === 'fulfilled') {
       saveReadCache(cacheKey, {
         summary: sumR.value,
         accounts: sumR.value.accounts || [],
         entries: entriesR.value.entries || [],
       }).catch(() => {});
     }
-  }, [activeLedger, month, actionFilter, searchQuery, showToast]);
+  }, [activeLedger, month, actionFilter, searchQuery, accountFilter, showToast]);
 
   useEffect(() => {
     loadLedgerData();
@@ -290,6 +296,7 @@ export function App() {
 
   const handleSelectLedger = (id: string) => {
     setActiveLedgerId(id);
+    setAccountFilter('');
     setGoalsOverview(null);
     localStorage.setItem('gf_active_ledger', id);
   };
@@ -312,6 +319,7 @@ export function App() {
     setEntries([]);
     setGoalsOverview(null);
     setActiveLedgerId('');
+    setAccountFilter('');
     setPendingOutboxCount(0);
   };
 
@@ -372,6 +380,7 @@ export function App() {
             onOpenAffordability={() => setAffordabilityOpen(true)}
             onOpenQuickAdd={() => setQuickAddOpen(true)}
             onGoActivity={() => setActiveTab('activity')}
+            onGoWallets={() => setActiveTab('wallets')}
           />
         )}
 
@@ -379,12 +388,15 @@ export function App() {
           <Suspense fallback={TabFallback}>
             <ActivityPage
               ledger={activeLedger}
+              accounts={accounts}
               entries={entries}
               month={month}
               actionFilter={actionFilter}
+              accountFilter={accountFilter}
               query={searchQuery}
               onChangeMonth={setMonth}
               onChangeAction={setActionFilter}
+              onChangeAccountFilter={setAccountFilter}
               onChangeQuery={setSearchQuery}
               onRefreshAll={loadLedgerData}
             />
@@ -393,7 +405,7 @@ export function App() {
 
         {activeTab === 'goals' && (
           <Suspense fallback={TabFallback}>
-            <GoalsPage ledger={activeLedger} overview={goalsOverview} onRefresh={loadGoals} />
+            <GoalsPage ledger={activeLedger} accounts={accounts} overview={goalsOverview} onRefresh={loadGoals} />
           </Suspense>
         )}
 
@@ -405,6 +417,10 @@ export function App() {
               accounts={accounts}
               onRefreshAll={handleRefreshAll}
               onSelectLedger={handleSelectLedger}
+              onInspectAccount={(accountId) => {
+                setAccountFilter(accountId);
+                setActiveTab('activity');
+              }}
             />
           </Suspense>
         )}

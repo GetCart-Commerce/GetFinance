@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, Sparkles, WifiOff, CheckCircle2 } from 'lucide-react';
 import { api, type Account, type Ledger, type RecordActionPayload } from '../lib/api';
-import { formatMinor, parseHumanAmountToMinor, todayISO } from '../lib/format';
+import { formatMinor, formatQuantity, getInstrument, parseHumanAmountToMinor, todayISO } from '../lib/format';
 import { enqueueOutbox } from '../lib/offline';
 
 type ActionKind = 'spend' | 'income' | 'move' | 'split' | 'sync';
@@ -18,7 +18,7 @@ interface QuickAddSheetProps {
 const ACTION_TABS: { key: ActionKind; label: string; hint: string }[] = [
   { key: 'spend', label: 'Spend', hint: 'Expense from bank or credit card' },
   { key: 'income', label: 'Income', hint: 'Salary, bonus, or interest into bank' },
-  { key: 'move', label: 'Move', hint: 'Transfer, invest, or pay CC bill' },
+  { key: 'move', label: 'Move', hint: 'Transfer, buy/sell holdings, or pay CC bill' },
   { key: 'split', label: 'Split', hint: 'Paid for a friend (tracks receivable)' },
   { key: 'sync', label: 'Sync', hint: 'Adjust opening or reconciled balance' },
 ];
@@ -30,6 +30,8 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, isOnline, onSuc
   const [aiNote, setAiNote] = useState('');
 
   const [amountInput, setAmountInput] = useState('');
+  const [qtyInput, setQtyInput] = useState('');
+  const [totalRpInput, setTotalRpInput] = useState('');
   const [merchant, setMerchant] = useState('');
   const [description, setDescription] = useState('');
   const [txDate, setTxDate] = useState(todayISO());
@@ -95,11 +97,32 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, isOnline, onSuc
 
   const selectedFrom = accounts.find((a) => a.id === fromId);
   const selectedTo = accounts.find((a) => a.id === toId);
+  const fromInst = selectedFrom ? getInstrument(selectedFrom.currency) : undefined;
+  const toInst = selectedTo ? getInstrument(selectedTo.currency) : undefined;
+  const fromIsNonFiat = Boolean(selectedFrom && selectedFrom.currency !== ledger.base_currency && fromInst && fromInst.kind !== 'fiat');
+  const toIsNonFiat = Boolean(selectedTo && selectedTo.currency !== ledger.base_currency && toInst && toInst.kind !== 'fiat');
+  const isNativeMove = action === 'move' && (fromIsNonFiat !== toIsNonFiat);
+  const nativeAcct = isNativeMove ? (toIsNonFiat ? selectedTo : selectedFrom) : undefined;
+  const cashAcct = isNativeMove ? (toIsNonFiat ? selectedFrom : selectedTo) : undefined;
+  const nativeInst = nativeAcct ? getInstrument(nativeAcct.currency) : undefined;
+  const isBuyNative = isNativeMove && toIsNonFiat;
+
+  const parsedQtyNum = Number(qtyInput.trim().replace(/,/g, ''));
+  const parsedQtyMinor =
+    nativeInst && Number.isFinite(parsedQtyNum) && parsedQtyNum > 0
+      ? Math.round(parsedQtyNum * Math.pow(10, nativeInst.decimals))
+      : 0;
+  const parsedTotalRpMinor = parseHumanAmountToMinor(totalRpInput);
+  const impliedUnitPriceMinor =
+    isNativeMove && parsedQtyNum > 0 && parsedTotalRpMinor > 0
+      ? Math.round(parsedTotalRpMinor / parsedQtyNum)
+      : 0;
+
   const activeCurrency =
     (selectedFrom && selectedFrom.currency !== ledger.base_currency ? selectedFrom.currency : null) ||
     (selectedTo && selectedTo.currency !== ledger.base_currency ? selectedTo.currency : null) ||
     ledger.base_currency;
-  const needsFX = activeCurrency !== ledger.base_currency;
+  const needsFX = !isNativeMove && activeCurrency !== ledger.base_currency;
   const parsedMinor = parseHumanAmountToMinor(amountInput);
 
   const handleParseNatural = async () => {
@@ -140,6 +163,11 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, isOnline, onSuc
   };
 
   const addChipAmount = (deltaMajor: number) => {
+    if (isNativeMove) {
+      const currentMajor = Math.round(parsedTotalRpMinor / 100);
+      setTotalRpInput(String(currentMajor + deltaMajor));
+      return;
+    }
     const currentMajor = Math.round(parsedMinor / 100);
     setAmountInput(String(currentMajor + deltaMajor));
   };
@@ -147,10 +175,6 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, isOnline, onSuc
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (parsedMinor <= 0) {
-      setError('Enter an amount greater than 0.');
-      return;
-    }
     if (!fromId || !toId) {
       setError('Select both source and destination accounts.');
       return;
@@ -160,19 +184,62 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, isOnline, onSuc
       return;
     }
 
-    const fxMicros = needsFX ? Math.round(Number(fxRateInput || '1') * 1_000_000) : 1_000_000;
-    const payload: RecordActionPayload = {
-      tx_date: txDate,
-      ux_action: action,
-      amount_minor: parsedMinor,
-      currency: activeCurrency,
-      fx_rate_micros: fxMicros,
-      from_account_id: fromId,
-      to_account_id: toId,
-      merchant: merchant.trim() || description.trim() || action.toUpperCase(),
-      description: description.trim() || merchant.trim() || action.toUpperCase(),
-      idempotency_key: `gf-ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    };
+    let payload: RecordActionPayload;
+    if (isNativeMove && nativeAcct && cashAcct && nativeInst) {
+      if (parsedQtyMinor <= 0) {
+        setError(`Enter a positive ${nativeInst.unit_label} quantity.`);
+        return;
+      }
+      if (parsedTotalRpMinor <= 0) {
+        setError(`Enter a total ${ledger.base_currency} value greater than 0.`);
+        return;
+      }
+      const defaultTitle = `${isBuyNative ? 'Buy' : 'Sell'} ${nativeAcct.currency}`;
+      const nativeSignedQty = isBuyNative ? parsedQtyMinor : -parsedQtyMinor;
+      const nativeSignedBase = isBuyNative ? parsedTotalRpMinor : -parsedTotalRpMinor;
+      const cashSignedBase = -nativeSignedBase;
+      payload = {
+        tx_date: txDate,
+        ux_action: 'move',
+        merchant: merchant.trim() || description.trim() || defaultTitle,
+        description: description.trim() || merchant.trim() || defaultTitle,
+        idempotency_key: `gf-ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        lines: [
+          {
+            account_id: nativeAcct.id,
+            amount_minor: nativeSignedQty,
+            currency: nativeAcct.currency,
+            fx_rate_micros: 1_000_000,
+            base_amount_minor: nativeSignedBase,
+          },
+          {
+            account_id: cashAcct.id,
+            amount_minor: cashSignedBase,
+            currency: cashAcct.currency,
+            fx_rate_micros: 1_000_000,
+            base_amount_minor: cashSignedBase,
+          },
+        ],
+      };
+    } else {
+      if (parsedMinor <= 0) {
+        setError('Enter an amount greater than 0.');
+        return;
+      }
+      const fxMicros = needsFX ? Math.round(Number(fxRateInput || '1') * 1_000_000) : 1_000_000;
+      payload = {
+        tx_date: txDate,
+        ux_action: action,
+        amount_minor: parsedMinor,
+        currency: activeCurrency,
+        fx_rate_micros: fxMicros,
+        from_account_id: fromId,
+        to_account_id: toId,
+        merchant: merchant.trim() || description.trim() || action.toUpperCase(),
+        description: description.trim() || merchant.trim() || action.toUpperCase(),
+        idempotency_key: `gf-ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      };
+    }
 
     setSubmitting(true);
     try {
@@ -197,6 +264,8 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, isOnline, onSuc
 
   const resetAndClose = (queuedOffline: boolean) => {
     setAmountInput('');
+    setQtyInput('');
+    setTotalRpInput('');
     setMerchant('');
     setDescription('');
     setNaturalText('');
@@ -285,41 +354,110 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, isOnline, onSuc
             </p>
           </div>
 
-          <div>
-            <div className="flex items-baseline justify-between mb-1">
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Amount ({activeCurrency})
-              </label>
-              {parsedMinor > 0 && (
-                <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                  {formatMinor(parsedMinor, activeCurrency)}
+          {isNativeMove && nativeInst && nativeAcct ? (
+            <div className="space-y-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/25 border border-violet-200 dark:border-violet-900 p-3.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                <span>
+                  {isBuyNative ? 'Buy' : 'Sell'} {nativeAcct.name} ({nativeAcct.currency})
                 </span>
-              )}
-            </div>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              placeholder="e.g. 120k or 2.5jt"
-              className="w-full text-2xl font-bold tabular-nums px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              required
-            />
-            {activeCurrency === 'IDR' && (
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {[50_000, 100_000, 250_000, 500_000, 1_000_000].map((v) => (
+                {parsedQtyMinor > 0 && (
+                  <span className="tabular-nums">
+                    {formatQuantity(parsedQtyMinor, nativeAcct.currency, nativeInst.unit_label, nativeInst.decimals)}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Quantity ({nativeInst.unit_label})
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={qtyInput}
+                    onChange={(e) => setQtyInput(e.target.value)}
+                    placeholder={nativeInst.decimals === 0 ? 'e.g. 5' : 'e.g. 0.5'}
+                    className="w-full text-xl font-bold tabular-nums px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <div className="flex items-baseline justify-between mb-1">
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Total Value ({ledger.base_currency})
+                    </label>
+                    {parsedTotalRpMinor > 0 && (
+                      <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                        {formatMinor(parsedTotalRpMinor, ledger.base_currency)}
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={totalRpInput}
+                    onChange={(e) => setTotalRpInput(e.target.value)}
+                    placeholder="e.g. 2.85jt or 500k"
+                    className="w-full text-xl font-bold tabular-nums px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[100_000, 500_000, 1_000_000, 5_000_000].map((v) => (
                   <button
                     key={v}
                     type="button"
                     onClick={() => addChipAmount(v)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-violet-100 dark:hover:bg-violet-900/50 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums cursor-pointer"
                   >
                     +{v >= 1_000_000 ? `${v / 1_000_000}jt` : `${v / 1_000}k`}
                   </button>
                 ))}
               </div>
-            )}
-          </div>
+              {impliedUnitPriceMinor > 0 && (
+                <div className="text-xs text-violet-800 dark:text-violet-300 font-semibold tabular-nums">
+                  Implied price: {formatMinor(impliedUnitPriceMinor, ledger.base_currency)} / {nativeInst.unit_label}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div>
+              <div className="flex items-baseline justify-between mb-1">
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Amount ({activeCurrency})
+                </label>
+                {parsedMinor > 0 && (
+                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                    {formatMinor(parsedMinor, activeCurrency)}
+                  </span>
+                )}
+              </div>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                placeholder="e.g. 120k or 2.5jt"
+                className="w-full text-2xl font-bold tabular-nums px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                required
+              />
+              {activeCurrency === 'IDR' && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {[50_000, 100_000, 250_000, 500_000, 1_000_000].map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => addChipAmount(v)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums cursor-pointer"
+                    >
+                      +{v >= 1_000_000 ? `${v / 1_000_000}jt` : `${v / 1_000}k`}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

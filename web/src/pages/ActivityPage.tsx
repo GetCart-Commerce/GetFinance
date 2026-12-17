@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
-import { Search, ChevronDown, ChevronUp, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Pencil, Trash2 } from 'lucide-react';
-import { api, type JournalEntry, type Ledger } from '../lib/api';
+import { Search, ChevronDown, ChevronUp, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Pencil, Trash2, X } from 'lucide-react';
+import { api, type Account, type JournalEntry, type Ledger } from '../lib/api';
 import { formatMinor } from '../lib/format';
 
 interface ActivityPageProps {
   ledger: Ledger;
+  accounts?: Account[];
   entries: JournalEntry[];
   month: string;
   actionFilter: string;
+  accountFilter?: string;
   query: string;
   onChangeMonth: (m: string) => void;
   onChangeAction: (a: string) => void;
+  onChangeAccountFilter?: (accountId: string) => void;
   onChangeQuery: (q: string) => void;
   onRefreshAll?: () => void;
 }
@@ -26,12 +29,15 @@ const ACTIONS = [
 
 export function ActivityPage({
   ledger,
+  accounts = [],
   entries,
   month,
   actionFilter,
+  accountFilter = '',
   query,
   onChangeMonth,
   onChangeAction,
+  onChangeAccountFilter,
   onChangeQuery,
   onRefreshAll,
 }: ActivityPageProps) {
@@ -44,6 +50,7 @@ export function ActivityPage({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState('');
   const ccy = ledger.base_currency || 'IDR';
+  const activeAccountObj = accountFilter ? accounts.find((a) => a.id === accountFilter) : undefined;
 
   const canEditLines = (entry: JournalEntry) =>
     entry.lines.length === 2 && entry.lines.every((l) => l.currency === ccy);
@@ -145,6 +152,22 @@ export function ActivityPage({
           ))}
         </div>
       </div>
+
+      {accountFilter && (
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+            <span>Account: {activeAccountObj ? activeAccountObj.name : accountFilter.slice(0, 8)}</span>
+            <button
+              type="button"
+              onClick={() => onChangeAccountFilter?.('')}
+              aria-label="Clear account filter"
+              className="p-0.5 rounded-full hover:bg-emerald-200/70 dark:hover:bg-emerald-900 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </span>
+        </div>
+      )}
 
       {errMsg && (
         <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-3 rounded-2xl">

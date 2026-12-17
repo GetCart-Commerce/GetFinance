@@ -9,9 +9,10 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ChevronRight,
+  PieChart,
 } from 'lucide-react';
 import type { JournalEntry, LedgerSummary } from '../lib/api';
-import { formatMinor } from '../lib/format';
+import { formatMinor, getInstrument } from '../lib/format';
 
 interface HomePageProps {
   summary: LedgerSummary | null;
@@ -23,6 +24,7 @@ interface HomePageProps {
   onOpenAffordability: () => void;
   onOpenQuickAdd: () => void;
   onGoActivity: () => void;
+  onGoWallets?: () => void;
 }
 
 export function HomePage({
@@ -35,6 +37,7 @@ export function HomePage({
   onOpenAffordability,
   onOpenQuickAdd,
   onGoActivity,
+  onGoWallets,
 }: HomePageProps) {
   if (!summary) {
     if (loadError) {
@@ -192,7 +195,11 @@ export function HomePage({
           <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.net_worth_minor, ccy)}</div>
         </div>
 
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+        <button
+          type="button"
+          onClick={onGoWallets}
+          className="text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-700 p-4 transition cursor-pointer"
+        >
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Liquid Cash</span>
             <Landmark className="w-4 h-4 text-sky-600" />
@@ -201,9 +208,13 @@ export function HomePage({
             {formatMinor(summary.liquid_cash_minor, ccy, true)}
           </div>
           <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.liquid_cash_minor, ccy)}</div>
-        </div>
+        </button>
 
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+        <button
+          type="button"
+          onClick={onGoWallets}
+          className="text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-violet-300 dark:hover:border-violet-700 p-4 transition cursor-pointer"
+        >
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Investments</span>
             <TrendingUp className="w-4 h-4 text-violet-600" />
@@ -214,7 +225,7 @@ export function HomePage({
           <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">
             Receivables: {formatMinor(summary.receivables_minor, ccy, true)}
           </div>
-        </div>
+        </button>
 
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -227,6 +238,93 @@ export function HomePage({
           <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.total_liabilities_minor, ccy)}</div>
         </div>
       </div>
+
+      {/* Asset Allocation Breakdown */}
+      {(() => {
+        const buckets = {
+          liquid_idr: 0,
+          foreign_cash: 0,
+          gold: 0,
+          stocks: 0,
+          crypto: 0,
+          other_invest: 0,
+        };
+        const LIQUID_SUBTYPES = new Set(['checking', 'cash', 'ewallet']);
+        for (const a of summary.accounts || []) {
+          if (a.account_type !== 'asset' || a.base_balance_minor <= 0) continue;
+          const inst = getInstrument(a.currency);
+          const kind = inst?.kind;
+          if (a.currency === 'GOLD' || a.subtype === 'gold' || kind === 'metal') {
+            buckets.gold += a.base_balance_minor;
+          } else if (a.subtype === 'stocks' || kind === 'stock_idx' || kind === 'stock_foreign') {
+            buckets.stocks += a.base_balance_minor;
+          } else if (a.subtype === 'crypto' || kind === 'crypto') {
+            buckets.crypto += a.base_balance_minor;
+          } else if (a.currency !== ccy && (a.subtype === 'fx_cash' || kind === 'fiat' || a.currency === 'USD')) {
+            buckets.foreign_cash += a.base_balance_minor;
+          } else if (a.currency === ccy && LIQUID_SUBTYPES.has(a.subtype)) {
+            buckets.liquid_idr += a.base_balance_minor;
+          } else {
+            buckets.other_invest += a.base_balance_minor;
+          }
+        }
+        const segments = [
+          { key: 'liquid_idr', label: `Liquid Cash (${ccy})`, amount: buckets.liquid_idr, color: 'bg-sky-500' },
+          { key: 'foreign_cash', label: 'Foreign Cash (USD/FX)', amount: buckets.foreign_cash, color: 'bg-teal-500' },
+          { key: 'gold', label: 'Gold', amount: buckets.gold, color: 'bg-amber-500' },
+          { key: 'stocks', label: 'Stocks', amount: buckets.stocks, color: 'bg-indigo-500' },
+          { key: 'crypto', label: 'Crypto', amount: buckets.crypto, color: 'bg-violet-500' },
+          { key: 'other_invest', label: 'Other Investments', amount: buckets.other_invest, color: 'bg-emerald-500' },
+        ].filter((s) => s.amount > 0);
+
+        const totalPosAssets = segments.reduce((sum, s) => sum + s.amount, 0);
+        if (totalPosAssets <= 0) return null;
+
+        return (
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <PieChart className="w-4 h-4 text-emerald-600" />
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">Asset Allocation</h2>
+              </div>
+              <span className="text-xs font-bold tabular-nums text-slate-600 dark:text-slate-300">
+                {formatMinor(totalPosAssets, ccy, true)}
+              </span>
+            </div>
+
+            <div className="h-3 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+              {segments.map((seg) => {
+                const pct = (seg.amount / totalPosAssets) * 100;
+                return (
+                  <div
+                    key={seg.key}
+                    className={`${seg.color} h-full transition-all`}
+                    style={{ width: `${pct}%` }}
+                    title={`${seg.label}: ${formatMinor(seg.amount, ccy)} (${pct.toFixed(1)}%)`}
+                  />
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+              {segments.map((seg) => {
+                const pct = (seg.amount / totalPosAssets) * 100;
+                return (
+                  <div key={seg.key} className="flex items-start gap-2 text-xs">
+                    <span className={`w-2.5 h-2.5 rounded-full ${seg.color} shrink-0 mt-1`} />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">{seg.label}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        {formatMinor(seg.amount, ccy, true)} ({pct.toFixed(1)}%)
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Family Wallet Member Contributions (only shown on Family Wallets) */}
       {summary.ledger.kind === 'family' && summary.member_contributions && summary.member_contributions.length > 0 && (

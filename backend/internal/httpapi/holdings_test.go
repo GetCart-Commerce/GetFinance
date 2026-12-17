@@ -268,5 +268,85 @@ func TestHoldingsInstrumentsAndRevalue(t *testing.T) {
 	if nw := netWorth(); nw != nwBeforeEntry {
 		t.Fatalf("net worth after delete: got %d want %d", nw, nwBeforeEntry)
 	}
+
+	// Account drill-down filter on GET /entries?account_id=...
+	resp, raw = doJSON(t, c, "GET", fmt.Sprintf("%s/entries?account_id=%s", api, btc), nil, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("list entries by account_id failed (%d): %s", resp.StatusCode, raw)
+	}
+	var filteredEntries struct {
+		Entries []ledger.JournalEntry `json:"entries"`
+	}
+	_ = json.Unmarshal(raw, &filteredEntries)
+	if len(filteredEntries.Entries) == 0 {
+		t.Fatalf("expected at least 1 entry for BTC account")
+	}
+	for _, e := range filteredEntries.Entries {
+		foundBTC := false
+		for _, l := range e.Lines {
+			if l.AccountID == btc {
+				foundBTC = true
+				break
+			}
+		}
+		if !foundBTC {
+			t.Fatalf("entry %s does not include BTC account %s", e.ID, btc)
+		}
+	}
+	resp, _ = doJSON(t, c, "GET", fmt.Sprintf("%s/entries?account_id=not-a-uuid", api), nil, nil)
+	if resp.StatusCode != 400 {
+		t.Fatalf("expected 400 for invalid account_id, got %d", resp.StatusCode)
+	}
+
+	// Goal Create / Edit / Delete
+	resp, raw = doJSON(t, c, "POST", api+"/goals", map[string]any{
+		"name":               "Japan Trip",
+		"bucket_kind":        "custom",
+		"target_minor":       3000000000,
+		"target_date":        "2027-06-01",
+		"expected_yield_bps": 450,
+		"risk_tier":          "low",
+		"vehicle_note":       "RDPU / High-yield savings",
+		"linked_account_ids": []string{checking.String()},
+	}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("create goal failed (%d): %s", resp.StatusCode, raw)
+	}
+	var createdGoal struct {
+		ID         string  `json:"id"`
+		Name       string  `json:"name"`
+		TargetDate *string `json:"target_date"`
+	}
+	_ = json.Unmarshal(raw, &createdGoal)
+	if createdGoal.ID == "" || createdGoal.Name != "Japan Trip" || createdGoal.TargetDate == nil || *createdGoal.TargetDate != "2027-06-01" {
+		t.Fatalf("unexpected created goal: %s", raw)
+	}
+
+	// Update goal
+	resp, raw = doJSON(t, c, "POST", api+"/goals", map[string]any{
+		"id":                 createdGoal.ID,
+		"name":               "Japan Autumn Trip",
+		"bucket_kind":        "custom",
+		"target_minor":       3500000000,
+		"target_date":        "2027-11-01",
+		"expected_yield_bps": 500,
+		"risk_tier":          "low",
+		"vehicle_note":       "RDPU",
+		"linked_account_ids": []string{checking.String()},
+	}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("update goal failed (%d): %s", resp.StatusCode, raw)
+	}
+
+	// Delete goal
+	resp, raw = doJSON(t, c, "DELETE", fmt.Sprintf("%s/goals/%s", api, createdGoal.ID), nil, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("delete goal failed (%d): %s", resp.StatusCode, raw)
+	}
+	// Second delete should return 404
+	resp, _ = doJSON(t, c, "DELETE", fmt.Sprintf("%s/goals/%s", api, createdGoal.ID), nil, nil)
+	if resp.StatusCode != 404 {
+		t.Fatalf("expected 404 on deleting already-deleted goal, got %d", resp.StatusCode)
+	}
 }
 

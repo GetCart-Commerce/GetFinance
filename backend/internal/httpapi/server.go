@@ -126,6 +126,7 @@ func (s *Server) Router() http.Handler {
 
 				lr.Get("/goals", s.handleGoalsOverview)
 				lr.Post("/goals", s.handleUpsertGoal)
+				lr.Delete("/goals/{goalID}", s.handleDeleteGoal)
 				lr.Put("/planner", s.handleUpdatePlanner)
 
 				lr.Post("/imports/preview", s.handleImportPreview)
@@ -499,7 +500,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		if sum, err := s.ledgerSvc.GetSummary(r.Context(), targetID, u.ID, month); err == nil {
 			resp["summary"] = sum
 		}
-		if entries, err := s.ledgerSvc.ListJournalEntries(r.Context(), targetID, month, "", "", 50); err == nil {
+		if entries, err := s.ledgerSvc.ListJournalEntries(r.Context(), targetID, month, "", "", nil, 50); err == nil {
 			resp["entries"] = entries
 		}
 	}
@@ -727,7 +728,16 @@ func (s *Server) handleListEntries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	entries, err := s.ledgerSvc.ListJournalEntries(r.Context(), lid, q.Get("month"), q.Get("action"), q.Get("q"), 100)
+	var acctFilter *uuid.UUID
+	if rawAcct := q.Get("account_id"); rawAcct != "" {
+		parsed, err := uuid.Parse(rawAcct)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid account_id")
+			return
+		}
+		acctFilter = &parsed
+	}
+	entries, err := s.ledgerSvc.ListJournalEntries(r.Context(), lid, q.Get("month"), q.Get("action"), q.Get("q"), acctFilter, 100)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -819,6 +829,27 @@ func (s *Server) handleUpsertGoal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, saved)
+}
+
+func (s *Server) handleDeleteGoal(w http.ResponseWriter, r *http.Request) {
+	lid, ok := s.authorizeLedger(w, r, "editor", "write")
+	if !ok {
+		return
+	}
+	gid, err := uuid.Parse(chi.URLParam(r, "goalID"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid goal_id")
+		return
+	}
+	if err := s.advisorSvc.DeleteGoal(r.Context(), lid, gid); err != nil {
+		if errors.Is(err, ledger.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "goal not found")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"deleted": true})
 }
 
 func (s *Server) handleUpdatePlanner(w http.ResponseWriter, r *http.Request) {

@@ -15,6 +15,9 @@ import {
   Pencil,
   Archive,
   X,
+  ChevronDown,
+  ChevronUp,
+  Tag,
 } from 'lucide-react';
 import { api, type Account, type Holding, type Instrument, type Ledger, type ParsedStatement } from '../lib/api';
 import { formatMinor, formatQuantity, getInstrument, parseHumanAmountToMinor, setInstruments as registerInstruments, todayISO } from '../lib/format';
@@ -25,9 +28,10 @@ interface WalletsPageProps {
   accounts: Account[];
   onRefreshAll: () => void;
   onSelectLedger: (id: string) => void;
+  onInspectAccount?: (accountId: string) => void;
 }
 
-export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onSelectLedger }: WalletsPageProps) {
+export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onSelectLedger, onInspectAccount }: WalletsPageProps) {
   const ccy = activeLedger.base_currency || 'IDR';
 
   // Add account state
@@ -246,8 +250,63 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
     const invest = accounts.filter((a) => a.account_type === 'asset' && !isNative(a) && !LIQUID_SUBTYPES.has(a.subtype));
     const debt = accounts.filter((a) => a.account_type === 'liability');
     const recv = accounts.filter((a) => a.account_type === 'receivable');
-    return { liquid, invest, debt, recv };
+    const expense = accounts
+      .filter((a) => a.account_type === 'expense')
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { liquid, invest, debt, recv, expense };
   }, [accounts, nativeCodes]);
+
+  // Collapsible Expense Categories & Monthly Budgets editor
+  const [showExpenseBudgets, setShowExpenseBudgets] = useState(false);
+  const [expEditId, setExpEditId] = useState<string | null>(null);
+  const [expEditName, setExpEditName] = useState('');
+  const [expEditCap, setExpEditCap] = useState('');
+  const [expBusy, setExpBusy] = useState(false);
+  const [expErr, setExpErr] = useState('');
+
+  const startEditExpense = (a: Account) => {
+    setExpEditId(a.id);
+    setExpEditName(a.name);
+    setExpEditCap(a.monthly_budget_minor > 0 ? String(Math.round(a.monthly_budget_minor / 100)) : '');
+    setExpErr('');
+  };
+
+  const handleSaveExpense = async (a: Account) => {
+    const trimmed = expEditName.trim();
+    if (!trimmed) {
+      setExpErr('Category name is required.');
+      return;
+    }
+    setExpBusy(true);
+    setExpErr('');
+    try {
+      const capMinor = expEditCap.trim() === '' || expEditCap.trim() === '0' ? 0 : parseHumanAmountToMinor(expEditCap);
+      await api.updateAccount(activeLedger.id, a.id, {
+        name: trimmed,
+        monthly_budget_minor: capMinor,
+      });
+      setExpEditId(null);
+      onRefreshAll();
+    } catch (err) {
+      setExpErr(err instanceof Error ? err.message : 'Failed to update category');
+    } finally {
+      setExpBusy(false);
+    }
+  };
+
+  const handleArchiveExpense = async (a: Account) => {
+    setExpBusy(true);
+    setExpErr('');
+    try {
+      await api.archiveAccount(activeLedger.id, a.id);
+      if (expEditId === a.id) setExpEditId(null);
+      onRefreshAll();
+    } catch (err) {
+      setExpErr(err instanceof Error ? err.message : 'Failed to archive category');
+    } finally {
+      setExpBusy(false);
+    }
+  };
 
   const handleAddAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -552,7 +611,14 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                     <div key={a.id} className="py-2.5 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{a.name}</div>
+                          <button
+                            type="button"
+                            onClick={() => onInspectAccount?.(a.id)}
+                            className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline truncate block max-w-full cursor-pointer"
+                            title="View transactions for this account"
+                          >
+                            {a.name}
+                          </button>
                           <div className="text-[11px] text-slate-400 uppercase">{a.currency} &middot; {a.subtype}</div>
                         </div>
                         <div className="flex items-center gap-2.5 shrink-0">
@@ -672,7 +738,14 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                     <div key={h.account_id} className="py-3 space-y-1">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="text-sm font-semibold text-slate-900 dark:text-white">{h.name}</div>
+                          <button
+                            type="button"
+                            onClick={() => onInspectAccount?.(h.account_id)}
+                            className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline cursor-pointer"
+                            title="View transactions for this holding"
+                          >
+                            {h.name}
+                          </button>
                           <div className="text-[11px] text-slate-400 uppercase">{h.kind.replace('_', ' ')}</div>
                         </div>
                         <div className="flex items-center gap-2.5">
@@ -774,7 +847,14 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                   {visible.map((a) => (
                     <div key={a.id} className="py-2.5 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{a.name}</div>
+                        <button
+                          type="button"
+                          onClick={() => onInspectAccount?.(a.id)}
+                          className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline truncate block max-w-full cursor-pointer"
+                          title="View transactions for this account"
+                        >
+                          {a.name}
+                        </button>
                         <div className="text-[11px] text-slate-400 uppercase">{a.currency} &middot; {a.subtype}</div>
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
@@ -807,6 +887,143 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
             </div>
           );
         })}
+      </div>
+
+      {/* 4. Collapsible Expense Categories & Monthly Budgets */}
+      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+        <button
+          type="button"
+          onClick={() => setShowExpenseBudgets((v) => !v)}
+          className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <div className="flex items-center gap-2">
+            <Tag className="w-4 h-4 text-emerald-600" />
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Expense Categories &amp; Monthly Budgets ({groupedAccounts.expense.length})
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                Rename categories, adjust monthly spending caps, or archive unused ones
+              </p>
+            </div>
+          </div>
+          {showExpenseBudgets ? (
+            <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+          )}
+        </button>
+
+        {showExpenseBudgets && (
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            {expErr && (
+              <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-2.5 rounded-xl">
+                {expErr}
+              </div>
+            )}
+            {groupedAccounts.expense.length === 0 ? (
+              <div className="text-xs text-slate-400">No expense categories yet.</div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {groupedAccounts.expense.map((cat) => {
+                  const isEditingCat = expEditId === cat.id;
+                  const canArchive = cat.balance_minor === 0 && cat.base_balance_minor === 0;
+                  return (
+                    <div key={cat.id} className="py-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => onInspectAccount?.(cat.id)}
+                            className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline truncate block max-w-full cursor-pointer"
+                            title="View transactions in this category"
+                          >
+                            {cat.name}
+                          </button>
+                          <div className="text-[11px] text-slate-400 tabular-nums">
+                            {cat.monthly_budget_minor > 0
+                              ? `Cap: ${formatMinor(cat.monthly_budget_minor, ccy)} / mo`
+                              : 'No monthly cap'}
+                          </div>
+                        </div>
+                        {activeLedger.role !== 'viewer' && !isEditingCat && (
+                          <button
+                            type="button"
+                            onClick={() => startEditExpense(cat)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer shrink-0"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {isEditingCat && (
+                        <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/80 p-3 space-y-2.5 text-xs">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                                Category Name
+                              </label>
+                              <input
+                                type="text"
+                                value={expEditName}
+                                onChange={(e) => setExpEditName(e.target.value)}
+                                className="w-full rounded-xl px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                                Monthly Budget Cap ({ccy}, 0 for none)
+                              </label>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={expEditCap}
+                                onChange={(e) => setExpEditCap(e.target.value)}
+                                placeholder="e.g. 2jt or 500k"
+                                className="w-full rounded-xl px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              disabled={expBusy || !canArchive}
+                              onClick={() => handleArchiveExpense(cat)}
+                              title={canArchive ? 'Archive this unused category' : 'Categories with existing entries cannot be archived'}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-semibold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              <Archive className="w-3 h-3" />
+                              <span>Archive</span>
+                            </button>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setExpEditId(null)}
+                                className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-semibold cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={expBusy}
+                                onClick={() => handleSaveExpense(cat)}
+                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                {expBusy ? 'Saving...' : 'Save'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Edit Account / Direct Balance Reconciliation Modal */}

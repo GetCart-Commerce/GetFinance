@@ -1,19 +1,55 @@
-import React, { useEffect, useState } from 'react';
-import { Target, TrendingUp, Home, Save, CheckCircle2, XCircle } from 'lucide-react';
-import { api, type GoalsOverview, type Ledger, type PlannerProfile } from '../lib/api';
-import { formatMinor } from '../lib/format';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Target, TrendingUp, Home, Save, CheckCircle2, XCircle, Plus, Pencil, Trash2, X } from 'lucide-react';
+import { api, type Account, type Goal, type GoalsOverview, type Ledger, type PlannerProfile } from '../lib/api';
+import { formatMinor, parseHumanAmountToMinor } from '../lib/format';
 
 interface GoalsPageProps {
   ledger: Ledger;
+  accounts?: Account[];
   overview: GoalsOverview | null;
   onRefresh: () => void;
 }
 
-export function GoalsPage({ ledger, overview, onRefresh }: GoalsPageProps) {
+const BUCKET_OPTIONS = [
+  { value: 'custom', label: 'Custom Goal' },
+  { value: 'emergency', label: 'Emergency Fund (High Priority)' },
+  { value: 'wedding', label: 'Wedding (Near-Term)' },
+  { value: 'house_dp', label: 'House DP (Near-Term)' },
+  { value: 'house_closing', label: 'House Closing (Near-Term)' },
+  { value: 'parallel_portfolio', label: 'Parallel Portfolio (Long-Term)' },
+];
+
+const RISK_OPTIONS = [
+  { value: 'cash', label: 'Cash (0-3%)' },
+  { value: 'low', label: 'Low Risk (4-6%)' },
+  { value: 'low_moderate', label: 'Low-Moderate (6-8%)' },
+  { value: 'moderate', label: 'Moderate (8-12%)' },
+];
+
+export function GoalsPage({ ledger, accounts = [], overview, onRefresh }: GoalsPageProps) {
   const [form, setForm] = useState<PlannerProfile | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const [error, setError] = useState('');
+
+  // Goal create/edit modal state
+  const [goalModalOpen, setGoalModalOpen] = useState(false);
+  const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
+  const [goalName, setGoalName] = useState('');
+  const [goalTarget, setGoalTarget] = useState('');
+  const [goalTargetDate, setGoalTargetDate] = useState('');
+  const [goalBucket, setGoalBucket] = useState('custom');
+  const [goalRisk, setGoalRisk] = useState('low');
+  const [goalYieldPct, setGoalYieldPct] = useState('5.5');
+  const [goalVehicle, setGoalVehicle] = useState('');
+  const [goalLinkedAcctId, setGoalLinkedAcctId] = useState('');
+  const [goalBusy, setGoalBusy] = useState(false);
+  const [goalErr, setGoalErr] = useState('');
+
+  const assetAccounts = useMemo(
+    () => accounts.filter((a) => a.account_type === 'asset'),
+    [accounts],
+  );
 
   useEffect(() => {
     if (overview?.profile) {
@@ -37,6 +73,81 @@ export function GoalsPage({ ledger, overview, onRefresh }: GoalsPageProps) {
   const toMajor = (minor: number) => Math.round(minor / 100);
   const toMinor = (majorStr: string) => Math.max(0, Math.round(Number(majorStr || '0') * 100));
 
+  const openNewGoal = () => {
+    setEditingGoalId(null);
+    setGoalName('');
+    setGoalTarget('');
+    setGoalTargetDate('');
+    setGoalBucket('custom');
+    setGoalRisk('low');
+    setGoalYieldPct('5.5');
+    setGoalVehicle('');
+    setGoalLinkedAcctId('');
+    setGoalErr('');
+    setGoalModalOpen(true);
+  };
+
+  const openEditGoal = (g: Goal) => {
+    setEditingGoalId(g.id);
+    setGoalName(g.name);
+    setGoalTarget(g.target_minor > 0 ? String(Math.round(g.target_minor / 100)) : '');
+    setGoalTargetDate(g.target_date || '');
+    setGoalBucket(g.bucket_kind || 'custom');
+    setGoalRisk(g.risk_tier || 'low');
+    setGoalYieldPct((g.expected_yield_bps / 100).toFixed(1));
+    setGoalVehicle(g.vehicle_note || '');
+    setGoalLinkedAcctId(g.linked_account_ids?.[0] || '');
+    setGoalErr('');
+    setGoalModalOpen(true);
+  };
+
+  const handleSaveGoal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const nameTrim = goalName.trim();
+    if (!nameTrim) {
+      setGoalErr('Goal name is required.');
+      return;
+    }
+    const targetMinor = parseHumanAmountToMinor(goalTarget);
+    if (targetMinor <= 0) {
+      setGoalErr('Enter a target amount greater than 0.');
+      return;
+    }
+    setGoalBusy(true);
+    setGoalErr('');
+    try {
+      const yieldBps = Math.max(0, Math.round((Number(goalYieldPct) || 0) * 100));
+      await api.upsertGoal(ledger.id, {
+        id: editingGoalId || undefined,
+        name: nameTrim,
+        bucket_kind: goalBucket,
+        target_minor: targetMinor,
+        target_date: goalTargetDate.trim() || undefined,
+        expected_yield_bps: yieldBps,
+        risk_tier: goalRisk,
+        vehicle_note: goalVehicle.trim(),
+        linked_account_ids: goalLinkedAcctId ? [goalLinkedAcctId] : [],
+      });
+      setGoalModalOpen(false);
+      onRefresh();
+    } catch (err) {
+      setGoalErr(err instanceof Error ? err.message : 'Failed to save goal');
+    } finally {
+      setGoalBusy(false);
+    }
+  };
+
+  const handleDeleteGoal = async (g: Goal) => {
+    if (!window.confirm(`Delete goal "${g.name}"?`)) return;
+    setError('');
+    try {
+      await api.deleteGoal(ledger.id, g.id);
+      onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete goal');
+    }
+  };
+
   const handleSavePlanner = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -55,17 +166,32 @@ export function GoalsPage({ ledger, overview, onRefresh }: GoalsPageProps) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Goals &amp; Parallel Wealth</h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          4-bucket roadmap linked to live ledger balances, salary growth scenarios, and 35% DSR KPR stress test
-        </p>
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Goals &amp; Parallel Wealth</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Goal buckets linked to live ledger balances, salary growth scenarios, and 35% DSR KPR stress test
+          </p>
+        </div>
+        {ledger.role !== 'viewer' && (
+          <button
+            type="button"
+            onClick={openNewGoal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold shrink-0 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Goal</span>
+          </button>
+        )}
       </div>
 
-      {/* 4 Goal Buckets */}
+      {/* Goal Buckets */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {overview.goals.map((g) => {
           const pct = Math.min(100, Math.max(0, Math.round(g.percent_funded)));
+          const linkedName = g.linked_account_ids?.length
+            ? assetAccounts.find((a) => a.id === g.linked_account_ids[0])?.name
+            : undefined;
           return (
             <div
               key={g.id}
@@ -74,14 +200,46 @@ export function GoalsPage({ ledger, overview, onRefresh }: GoalsPageProps) {
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                      {g.risk_tier} &middot; {(g.expected_yield_bps / 100).toFixed(1)}% p.a.
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                        {g.risk_tier} &middot; {(g.expected_yield_bps / 100).toFixed(1)}% p.a.
+                      </span>
+                      {g.target_date && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 tabular-nums">
+                          Target {g.target_date}
+                        </span>
+                      )}
+                    </div>
                     <h2 className="text-base font-bold text-slate-900 dark:text-white mt-2">{g.name}</h2>
                   </div>
-                  <span className="text-sm font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">{pct}%</span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-sm font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">{pct}%</span>
+                    {ledger.role !== 'viewer' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openEditGoal(g)}
+                          title="Edit goal"
+                          className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteGoal(g)}
+                          title="Delete goal"
+                          className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950 text-rose-600 dark:text-rose-400 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{g.vehicle_note}</p>
+                {g.vehicle_note && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{g.vehicle_note}</p>}
+                {linkedName && (
+                  <p className="text-[11px] text-slate-400 mt-1">Linked: {linkedName}</p>
+                )}
               </div>
 
               <div className="mt-4 space-y-2">
@@ -101,6 +259,168 @@ export function GoalsPage({ ledger, overview, onRefresh }: GoalsPageProps) {
           );
         })}
       </div>
+
+      {/* Add / Edit Goal Modal */}
+      {goalModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form
+            onSubmit={handleSaveGoal}
+            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl max-h-[92vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                {editingGoalId ? 'Edit Goal' : 'New Goal'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setGoalModalOpen(false)}
+                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Goal Name</label>
+                <input
+                  required
+                  value={goalName}
+                  onChange={(e) => setGoalName(e.target.value)}
+                  placeholder="e.g. Emergency Fund or Japan Trip"
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Target Amount ({ccy})
+                  </label>
+                  <input
+                    required
+                    inputMode="decimal"
+                    value={goalTarget}
+                    onChange={(e) => setGoalTarget(e.target.value)}
+                    placeholder="e.g. 50jt or 25000000"
+                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Target Date (optional)
+                  </label>
+                  <input
+                    type="date"
+                    value={goalTargetDate}
+                    onChange={(e) => setGoalTargetDate(e.target.value)}
+                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Priority / Bucket
+                  </label>
+                  <select
+                    value={goalBucket}
+                    onChange={(e) => setGoalBucket(e.target.value)}
+                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+                  >
+                    {BUCKET_OPTIONS.map((b) => (
+                      <option key={b.value} value={b.value}>{b.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Risk Tier
+                  </label>
+                  <select
+                    value={goalRisk}
+                    onChange={(e) => setGoalRisk(e.target.value)}
+                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+                  >
+                    {RISK_OPTIONS.map((r) => (
+                      <option key={r.value} value={r.value}>{r.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Linked Account
+                  </label>
+                  <select
+                    value={goalLinkedAcctId}
+                    onChange={(e) => setGoalLinkedAcctId(e.target.value)}
+                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+                  >
+                    <option value="">None (manual tracking)</option>
+                    {assetAccounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} ({formatMinor(a.base_balance_minor, ccy, true)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Expected Yield (% p.a.)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={goalYieldPct}
+                    onChange={(e) => setGoalYieldPct(e.target.value)}
+                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Vehicle / Note (optional)
+                </label>
+                <input
+                  value={goalVehicle}
+                  onChange={(e) => setGoalVehicle(e.target.value)}
+                  placeholder="e.g. RDPU / SBN / High-yield savings"
+                  className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                />
+              </div>
+            </div>
+
+            {goalErr && (
+              <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-2.5 rounded-xl">
+                {goalErr}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setGoalModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={goalBusy}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {goalBusy ? 'Saving...' : editingGoalId ? 'Save Goal' : 'Create Goal'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Interactive Salary Growth & Split Planner */}
       <form

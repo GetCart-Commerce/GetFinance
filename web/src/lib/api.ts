@@ -133,6 +133,7 @@ export interface Goal {
   name: string;
   bucket_kind: string;
   target_minor: number;
+  target_date?: string;
   funded_minor: number;
   remaining_minor: number;
   percent_funded: number;
@@ -186,18 +187,27 @@ export interface GoalsOverview {
   }[];
 }
 
+export interface JournalLineInput {
+  account_id: string;
+  amount_minor: number;
+  currency: string;
+  fx_rate_micros: number;
+  base_amount_minor: number;
+}
+
 export interface RecordActionPayload {
   tx_date: string;
   ux_action: 'spend' | 'income' | 'move' | 'split' | 'sync';
-  amount_minor: number;
-  currency: string;
+  amount_minor?: number;
+  currency?: string;
   fx_rate_micros?: number;
-  from_account_id: string;
-  to_account_id: string;
+  from_account_id?: string;
+  to_account_id?: string;
   description: string;
   merchant: string;
   idempotency_key?: string;
   notes?: string;
+  lines?: JournalLineInput[];
 }
 
 export interface ParsedStatement {
@@ -350,11 +360,12 @@ export const api = {
     }),
   createAccount: (ledgerId: string, body: { name: string; account_type: string; subtype: string; currency: string; monthly_budget_minor?: number }) =>
     request<Account>(`/api/v1/ledgers/${ledgerId}/accounts`, { method: 'POST', body: JSON.stringify(body) }),
-  listEntries: (ledgerId: string, params?: { month?: string; action?: string; q?: string }) => {
+  listEntries: (ledgerId: string, params?: { month?: string; action?: string; q?: string; account_id?: string }) => {
     const qs = new URLSearchParams();
     if (params?.month) qs.set('month', params.month);
     if (params?.action) qs.set('action', params.action);
     if (params?.q) qs.set('q', params.q);
+    if (params?.account_id) qs.set('account_id', params.account_id);
     return request<{ entries: JournalEntry[] }>(`/api/v1/ledgers/${ledgerId}/entries?${qs.toString()}`);
   },
   recordAction: (ledgerId: string, body: RecordActionPayload) =>
@@ -385,6 +396,23 @@ export const api = {
     request<{ check: CheckResult; advice: string; used_ai: boolean }>(`/api/v1/ledgers/${ledgerId}/advisor/ask?month=${encodeURIComponent(month)}`, { method: 'POST', body: JSON.stringify(body) }),
 
   getGoals: (ledgerId: string) => request<GoalsOverview>(`/api/v1/ledgers/${ledgerId}/goals`),
+  upsertGoal: (
+    ledgerId: string,
+    body: {
+      id?: string;
+      name: string;
+      bucket_kind: string;
+      target_minor: number;
+      target_date?: string;
+      expected_yield_bps?: number;
+      risk_tier?: string;
+      vehicle_note?: string;
+      linked_account_ids?: string[];
+    },
+  ) =>
+    request<Goal>(`/api/v1/ledgers/${ledgerId}/goals`, { method: 'POST', body: JSON.stringify(body) }),
+  deleteGoal: (ledgerId: string, goalId: string) =>
+    request<{ deleted: boolean }>(`/api/v1/ledgers/${ledgerId}/goals/${goalId}`, { method: 'DELETE' }),
   updatePlanner: (ledgerId: string, body: PlannerProfile) =>
     request<PlannerProfile>(`/api/v1/ledgers/${ledgerId}/planner`, { method: 'PUT', body: JSON.stringify(body) }),
 
