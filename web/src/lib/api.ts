@@ -386,13 +386,17 @@ export const api = {
     entryId: string,
     body: {
       tx_date?: string;
+      ux_action?: 'spend' | 'income' | 'move' | 'split' | 'sync' | 'pass_through';
       merchant?: string;
       description?: string;
       notes?: string;
       goal_id?: string;
       amount_minor?: number;
+      currency?: string;
+      fx_rate_micros?: number;
       from_account_id?: string;
       to_account_id?: string;
+      lines?: JournalLineInput[];
     },
   ) =>
     request<JournalEntry>(`/api/v1/ledgers/${ledgerId}/entries/${entryId}`, {

@@ -42,6 +42,7 @@ interface ActivityPageProps {
   onChangeAccountFilter?: (accountId: string) => void;
   onChangeGoalFilter?: (goalId: string) => void;
   onChangeQuery: (q: string) => void;
+  onEditEntry?: (entry: JournalEntry) => void;
   onRefreshAll?: () => void;
 }
 
@@ -77,6 +78,7 @@ export function ActivityPage({
   onChangeAccountFilter,
   onChangeGoalFilter,
   onChangeQuery,
+  onEditEntry,
   onRefreshAll,
 }: ActivityPageProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -319,7 +321,7 @@ export function ActivityPage({
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => startEdit(entry)}
+                    onClick={() => (onEditEntry ? onEditEntry(entry) : startEdit(entry))}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                   >
                     <Pencil className="w-3 h-3" />

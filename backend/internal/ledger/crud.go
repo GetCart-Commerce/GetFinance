@@ -206,18 +206,22 @@ func (s *Service) ReconcileAccount(
 }
 
 type UpdateEntryInput struct {
-	TxDate        *string    `json:"tx_date,omitempty"`
-	Merchant      *string    `json:"merchant,omitempty"`
-	Description   *string    `json:"description,omitempty"`
-	Notes         *string    `json:"notes,omitempty"`
-	GoalID        *string    `json:"goal_id,omitempty"`
-	AmountMinor   *int64     `json:"amount_minor,omitempty"`
-	FromAccountID *uuid.UUID `json:"from_account_id,omitempty"`
-	ToAccountID   *uuid.UUID `json:"to_account_id,omitempty"`
+	TxDate        *string            `json:"tx_date,omitempty"`
+	UXAction      *string            `json:"ux_action,omitempty"`
+	Merchant      *string            `json:"merchant,omitempty"`
+	Description   *string            `json:"description,omitempty"`
+	Notes         *string            `json:"notes,omitempty"`
+	GoalID        *string            `json:"goal_id,omitempty"`
+	AmountMinor   *int64             `json:"amount_minor,omitempty"`
+	Currency      *string            `json:"currency,omitempty"`
+	FXRateMicros  *int64             `json:"fx_rate_micros,omitempty"`
+	FromAccountID *uuid.UUID         `json:"from_account_id,omitempty"`
+	ToAccountID   *uuid.UUID         `json:"to_account_id,omitempty"`
+	Lines         []JournalLineInput `json:"lines,omitempty"`
 }
 
-// UpdateEntry edits a journal entry's metadata and (for standard 2-line same-currency entries)
-// its amount and accounts atomically while preserving zero-sum double-entry balance.
+// UpdateEntry edits a journal entry's metadata, action type, and lines atomically
+// while preserving strict zero-sum double-entry balance.
 func (s *Service) UpdateEntry(ctx context.Context, ledgerID, entryID uuid.UUID, in UpdateEntryInput) (JournalEntry, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -225,20 +229,32 @@ func (s *Service) UpdateEntry(ctx context.Context, ledgerID, entryID uuid.UUID, 
 	}
 	defer tx.Rollback(ctx)
 
-	var curDate, curMerchant, curDesc, curNotes, baseCur string
+	var curDate, curAction, curMerchant, curDesc, curNotes, baseCur string
 	var curGoalID *uuid.UUID
 	err = tx.QueryRow(ctx, `
-		SELECT je.tx_date::text, je.merchant, je.description, je.notes, je.goal_id, l.base_currency
+		SELECT je.tx_date::text, je.ux_action, je.merchant, je.description, je.notes, je.goal_id, l.base_currency
 		FROM journal_entries je
 		JOIN ledgers l ON l.id = je.ledger_id
 		WHERE je.id = $1 AND je.ledger_id = $2
-	`, entryID, ledgerID).Scan(&curDate, &curMerchant, &curDesc, &curNotes, &curGoalID, &baseCur)
+	`, entryID, ledgerID).Scan(&curDate, &curAction, &curMerchant, &curDesc, &curNotes, &curGoalID, &baseCur)
 	if err != nil {
 		return JournalEntry{}, ErrNotFound
 	}
 
 	if in.TxDate != nil && strings.TrimSpace(*in.TxDate) != "" {
+		if _, err := time.Parse("2006-01-02", strings.TrimSpace(*in.TxDate)); err != nil {
+			return JournalEntry{}, fmt.Errorf("invalid tx_date (expected YYYY-MM-DD): %w", err)
+		}
 		curDate = strings.TrimSpace(*in.TxDate)
+	}
+	if in.UXAction != nil && strings.TrimSpace(*in.UXAction) != "" {
+		a := strings.TrimSpace(*in.UXAction)
+		switch a {
+		case "spend", "income", "move", "split", "sync", "pass_through":
+			curAction = a
+		default:
+			return JournalEntry{}, errors.New("invalid ux_action")
+		}
 	}
 	if in.Merchant != nil {
 		curMerchant = strings.TrimSpace(*in.Merchant)
@@ -268,75 +284,145 @@ func (s *Service) UpdateEntry(ctx context.Context, ledgerID, entryID uuid.UUID, 
 
 	if _, err := tx.Exec(ctx, `
 		UPDATE journal_entries
-		SET tx_date = $1, merchant = $2, description = $3, notes = $4, goal_id = $5
-		WHERE id = $6 AND ledger_id = $7
-	`, curDate, curMerchant, curDesc, curNotes, curGoalID, entryID, ledgerID); err != nil {
+		SET tx_date = $1, ux_action = $2, merchant = $3, description = $4, notes = $5, goal_id = $6
+		WHERE id = $7 AND ledger_id = $8
+	`, curDate, curAction, curMerchant, curDesc, curNotes, curGoalID, entryID, ledgerID); err != nil {
 		return JournalEntry{}, err
 	}
 
-	if in.AmountMinor != nil || in.FromAccountID != nil || in.ToAccountID != nil {
+	var newLines []JournalLineInput
+	if len(in.Lines) > 0 {
+		newLines = make([]JournalLineInput, len(in.Lines))
+		copy(newLines, in.Lines)
+	} else if in.AmountMinor != nil || in.FromAccountID != nil || in.ToAccountID != nil || in.Currency != nil || in.FXRateMicros != nil {
 		type lineRow struct {
-			id        uuid.UUID
 			accountID uuid.UUID
 			amount    int64
 			currency  string
+			fx        int64
 		}
 		rows, err := tx.Query(ctx, `
-			SELECT id, account_id, amount_minor, currency
+			SELECT account_id, amount_minor, currency, fx_rate_micros
 			FROM journal_lines WHERE entry_id = $1
-			ORDER BY id ASC
+			ORDER BY base_amount_minor DESC
 		`, entryID)
 		if err != nil {
 			return JournalEntry{}, err
 		}
-		var lines []lineRow
+		var existing []lineRow
 		for rows.Next() {
 			var lr lineRow
-			if err := rows.Scan(&lr.id, &lr.accountID, &lr.amount, &lr.currency); err != nil {
+			if err := rows.Scan(&lr.accountID, &lr.amount, &lr.currency, &lr.fx); err != nil {
 				rows.Close()
 				return JournalEntry{}, err
 			}
-			lines = append(lines, lr)
+			existing = append(existing, lr)
 		}
 		rows.Close()
-		if len(lines) != 2 || lines[0].currency != baseCur || lines[1].currency != baseCur {
-			return JournalEntry{}, errors.New("amount and account edits are supported on 2-line base-currency entries; delete and recreate multi-line or foreign-currency entries")
-		}
-		posIdx, negIdx := 0, 1
-		if lines[0].amount < 0 {
-			posIdx, negIdx = 1, 0
-		}
-		amt := lines[posIdx].amount
-		if in.AmountMinor != nil {
-			if *in.AmountMinor <= 0 {
-				return JournalEntry{}, errors.New("amount_minor must be positive")
+
+		var toID, fromID uuid.UUID
+		var amt int64
+		cur := baseCur
+		fx := int64(FXScale)
+		if len(existing) >= 2 {
+			toID = existing[0].accountID
+			fromID = existing[len(existing)-1].accountID
+			amt = existing[0].amount
+			if amt < 0 {
+				amt = -amt
 			}
-			amt = *in.AmountMinor
+			if existing[0].currency != "" {
+				cur = existing[0].currency
+			}
+			if existing[0].fx > 0 {
+				fx = existing[0].fx
+			}
 		}
-		toID := lines[posIdx].accountID
-		fromID := lines[negIdx].accountID
 		if in.ToAccountID != nil && *in.ToAccountID != uuid.Nil {
 			toID = *in.ToAccountID
 		}
 		if in.FromAccountID != nil && *in.FromAccountID != uuid.Nil {
 			fromID = *in.FromAccountID
 		}
-		// Verify both accounts belong to this ledger
-		for _, aid := range []uuid.UUID{toID, fromID} {
+		if in.AmountMinor != nil {
+			amt = *in.AmountMinor
+		}
+		if in.Currency != nil && strings.TrimSpace(*in.Currency) != "" {
+			cur = strings.ToUpper(strings.TrimSpace(*in.Currency))
+		}
+		if in.FXRateMicros != nil && *in.FXRateMicros > 0 {
+			fx = *in.FXRateMicros
+		}
+		if toID == uuid.Nil || fromID == uuid.Nil {
+			return JournalEntry{}, errors.New("from_account_id and to_account_id are required")
+		}
+		if toID == fromID {
+			return JournalEntry{}, errors.New("from_account_id and to_account_id must differ")
+		}
+		if amt <= 0 {
+			return JournalEntry{}, errors.New("amount_minor must be positive")
+		}
+		if cur == baseCur {
+			fx = FXScale
+		}
+		baseAmt := computeBaseMinor(amt, fx)
+		// Determine currencies of each account so cross-currency 2-line entries balance cleanly
+		var toCur, fromCur string
+		if err := tx.QueryRow(ctx, `SELECT currency FROM accounts WHERE id = $1 AND ledger_id = $2`, toID, ledgerID).Scan(&toCur); err != nil {
+			return JournalEntry{}, errors.New("to_account_id does not belong to this ledger")
+		}
+		if err := tx.QueryRow(ctx, `SELECT currency FROM accounts WHERE id = $1 AND ledger_id = $2`, fromID, ledgerID).Scan(&fromCur); err != nil {
+			return JournalEntry{}, errors.New("from_account_id does not belong to this ledger")
+		}
+		toAmt, toFX := amt, fx
+		fromAmt, fromFX := -amt, fx
+		if toCur == baseCur && fromCur != baseCur {
+			toAmt = baseAmt
+			toFX = FXScale
+		} else if fromCur == baseCur && toCur != baseCur {
+			fromAmt = -baseAmt
+			fromFX = FXScale
+		}
+		newLines = []JournalLineInput{
+			{AccountID: toID, AmountMinor: toAmt, Currency: toCur, FXRateMicros: toFX, BaseAmountMinor: baseAmt},
+			{AccountID: fromID, AmountMinor: fromAmt, Currency: fromCur, FXRateMicros: fromFX, BaseAmountMinor: -baseAmt},
+		}
+	}
+
+	if len(newLines) > 0 {
+		if len(newLines) < 2 {
+			return JournalEntry{}, ErrUnbalanced
+		}
+		var baseSum int64
+		for i := range newLines {
+			if newLines[i].FXRateMicros <= 0 {
+				newLines[i].FXRateMicros = FXScale
+			}
+			if newLines[i].Currency == "" {
+				newLines[i].Currency = baseCur
+			}
+			if newLines[i].BaseAmountMinor == 0 && newLines[i].AmountMinor != 0 {
+				newLines[i].BaseAmountMinor = computeBaseMinor(newLines[i].AmountMinor, newLines[i].FXRateMicros)
+			}
+			baseSum += newLines[i].BaseAmountMinor
 			var ok bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM accounts WHERE id = $1 AND ledger_id = $2)`, aid, ledgerID).Scan(&ok); err != nil || !ok {
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM accounts WHERE id = $1 AND ledger_id = $2)`, newLines[i].AccountID, ledgerID).Scan(&ok); err != nil || !ok {
 				return JournalEntry{}, errors.New("account does not belong to this ledger")
 			}
 		}
-		if _, err := tx.Exec(ctx, `
-			UPDATE journal_lines SET account_id = $1, amount_minor = $2, base_amount_minor = $2 WHERE id = $3
-		`, toID, amt, lines[posIdx].id); err != nil {
+		if baseSum != 0 {
+			return JournalEntry{}, fmt.Errorf("%w (sum=%d)", ErrUnbalanced, baseSum)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM journal_lines WHERE entry_id = $1`, entryID); err != nil {
 			return JournalEntry{}, err
 		}
-		if _, err := tx.Exec(ctx, `
-			UPDATE journal_lines SET account_id = $1, amount_minor = $2, base_amount_minor = $2 WHERE id = $3
-		`, fromID, -amt, lines[negIdx].id); err != nil {
-			return JournalEntry{}, err
+		for _, l := range newLines {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO journal_lines (entry_id, account_id, amount_minor, currency, fx_rate_micros, base_amount_minor)
+				VALUES ($1, $2, $3, $4, $5, $6)
+			`, entryID, l.AccountID, l.AmountMinor, l.Currency, l.FXRateMicros, l.BaseAmountMinor); err != nil {
+				return JournalEntry{}, err
+			}
 		}
 	}
 

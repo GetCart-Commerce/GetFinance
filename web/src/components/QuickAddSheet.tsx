@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, Sparkles, WifiOff, CheckCircle2 } from 'lucide-react';
-import { api, type Account, type Goal, type Ledger, type RecordActionPayload } from '../lib/api';
+import { api, type Account, type Goal, type JournalEntry, type Ledger, type RecordActionPayload } from '../lib/api';
 import { formatMinor, formatQuantity, getInstrument, parseHumanAmountToMinor, todayISO } from '../lib/format';
 import { enqueueOutbox } from '../lib/offline';
 
@@ -12,6 +12,7 @@ interface QuickAddSheetProps {
   ledger: Ledger;
   accounts: Account[];
   goals?: Goal[];
+  editingEntry?: JournalEntry | null;
   isOnline: boolean;
   onSuccess: (queuedOffline: boolean) => void;
 }
@@ -24,7 +25,7 @@ const ACTION_TABS: { key: ActionKind; label: string; hint: string }[] = [
   { key: 'sync', label: 'Sync', hint: 'Adjust opening or reconciled balance' },
 ];
 
-export function QuickAddSheet({ open, onClose, ledger, accounts, goals = [], isOnline, onSuccess }: QuickAddSheetProps) {
+export function QuickAddSheet({ open, onClose, ledger, accounts, goals = [], editingEntry = null, isOnline, onSuccess }: QuickAddSheetProps) {
   const [action, setAction] = useState<ActionKind>('spend');
   const [naturalText, setNaturalText] = useState('');
   const [parsingAI, setParsingAI] = useState(false);
@@ -83,6 +84,56 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, goals = [], isO
   }, [action, cashAndLiability, expenseAccounts, receivableAccounts, equityAccounts]);
 
   useEffect(() => {
+    if (!open || !editingEntry) return;
+    const act: ActionKind =
+      editingEntry.ux_action === 'pass_through'
+        ? 'move'
+        : (editingEntry.ux_action as ActionKind);
+    setAction(act);
+    setTxDate(editingEntry.tx_date || todayISO());
+    setMerchant(editingEntry.merchant || '');
+    setDescription(editingEntry.description || '');
+    setGoalId(editingEntry.goal_id || '');
+    setError('');
+    setAiNote('');
+
+    const creditLine =
+      editingEntry.lines.find((l) => l.base_amount_minor < 0) ||
+      editingEntry.lines.find((l) => l.amount_minor < 0);
+    const debitLine =
+      editingEntry.lines.find((l) => l.base_amount_minor > 0) ||
+      editingEntry.lines.find((l) => l.amount_minor > 0);
+    if (creditLine) setFromId(creditLine.account_id);
+    if (debitLine) setToId(debitLine.account_id);
+
+    const baseCcy = ledger.base_currency || 'IDR';
+    const nonFiatLine = editingEntry.lines.find((l) => {
+      const inst = getInstrument(l.currency);
+      return l.currency !== baseCcy && inst && inst.kind !== 'fiat';
+    });
+    if (nonFiatLine && act === 'move') {
+      const inst = getInstrument(nonFiatLine.currency);
+      const dec = inst?.decimals ?? 2;
+      const qtyMajor = Math.abs(nonFiatLine.amount_minor) / Math.pow(10, dec);
+      setQtyInput(dec === 0 ? String(Math.round(qtyMajor)) : String(Number(qtyMajor.toFixed(dec))));
+      setTotalRpInput(String(Math.abs(nonFiatLine.base_amount_minor) / 100));
+      setAmountInput('');
+    } else {
+      const foreignLine = editingEntry.lines.find((l) => l.currency !== baseCcy);
+      if (foreignLine) {
+        setAmountInput(String(Math.abs(foreignLine.amount_minor) / 100));
+        if (foreignLine.fx_rate_micros > 0) {
+          setFxRateInput(String(foreignLine.fx_rate_micros / 1_000_000));
+        }
+      } else if (debitLine) {
+        setAmountInput(String(Math.abs(debitLine.base_amount_minor) / 100));
+      }
+      setQtyInput('');
+      setTotalRpInput('');
+    }
+  }, [open, editingEntry, ledger.base_currency]);
+
+  useEffect(() => {
     if (!open) return;
     setError('');
     setAiNote('');
@@ -93,7 +144,7 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, goals = [], isO
       const alt = toOptions.find((a) => a.id !== fromOptions[0]?.id) || toOptions[0];
       setToId(alt.id);
     }
-  }, [open, action, fromOptions, toOptions]);
+  }, [open, action, fromOptions, toOptions, fromId, toId]);
 
   if (!open) return null;
 
@@ -248,6 +299,23 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, goals = [], isO
 
     setSubmitting(true);
     try {
+      if (editingEntry) {
+        await api.updateEntry(ledger.id, editingEntry.id, {
+          tx_date: payload.tx_date,
+          ux_action: payload.ux_action,
+          merchant: payload.merchant,
+          description: payload.description,
+          goal_id: goalId,
+          amount_minor: payload.amount_minor,
+          currency: payload.currency,
+          fx_rate_micros: payload.fx_rate_micros,
+          from_account_id: payload.from_account_id,
+          to_account_id: payload.to_account_id,
+          lines: payload.lines,
+        });
+        resetAndClose(false);
+        return;
+      }
       if (!isOnline) {
         await enqueueOutbox(ledger.id, payload);
         resetAndClose(true);
@@ -256,7 +324,7 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, goals = [], isO
       await api.recordAction(ledger.id, payload);
       resetAndClose(false);
     } catch (err) {
-      if (err instanceof TypeError || !navigator.onLine) {
+      if (!editingEntry && (err instanceof TypeError || !navigator.onLine)) {
         await enqueueOutbox(ledger.id, payload);
         resetAndClose(true);
         return;
@@ -298,9 +366,9 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, goals = [], isO
         <div className="sticky top-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm px-5 pt-3 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div>
             <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2 md:hidden" />
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Quick Entry</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingEntry ? 'Edit Entry' : 'Quick Entry'}</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {ledger.name} ({ledger.kind})
+              {editingEntry ? 'Update any field of this transaction' : `${ledger.name} (${ledger.kind})`}
             </p>
           </div>
           <button
@@ -583,7 +651,7 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, goals = [], isO
             className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 transition cursor-pointer"
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>{submitting ? 'Saving...' : isOnline ? 'Record Entry' : 'Queue Offline'}</span>
+            <span>{submitting ? 'Saving...' : editingEntry ? 'Save Changes' : isOnline ? 'Record Entry' : 'Queue Offline'}</span>
           </button>
         </form>
       </div>

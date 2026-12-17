@@ -51,6 +51,7 @@ export function App() {
   const [goalFilter, setGoalFilter] = useState('');
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<JournalEntry | null>(null);
   const [affordabilityOpen, setAffordabilityOpen] = useState(false);
 
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
@@ -403,6 +404,10 @@ export function App() {
               onChangeAccountFilter={setAccountFilter}
               onChangeGoalFilter={setGoalFilter}
               onChangeQuery={setSearchQuery}
+              onEditEntry={(entry) => {
+                setEditingEntry(entry);
+                setQuickAddOpen(true);
+              }}
               onRefreshAll={() => {
                 loadLedgerData();
                 loadGoals();
@@ -461,17 +466,21 @@ export function App() {
         <Suspense fallback={null}>
           <QuickAddSheet
             open={quickAddOpen}
-            onClose={() => setQuickAddOpen(false)}
+            onClose={() => {
+              setQuickAddOpen(false);
+              setEditingEntry(null);
+            }}
             ledger={activeLedger}
             accounts={accounts}
             goals={goalsOverview?.goals || []}
+            editingEntry={editingEntry}
             isOnline={isOnline}
             onSuccess={(queuedOffline) => {
               refreshOutboxCount();
               if (queuedOffline) {
                 showToast('Saved to Offline Outbox. Will sync automatically when online.');
               } else {
-                showToast('Entry recorded.');
+                showToast(editingEntry ? 'Entry updated.' : 'Entry recorded.');
                 loadLedgerData();
                 loadGoals();
               }
