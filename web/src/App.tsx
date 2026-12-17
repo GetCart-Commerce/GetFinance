@@ -386,6 +386,7 @@ export function App() {
               onChangeMonth={setMonth}
               onChangeAction={setActionFilter}
               onChangeQuery={setSearchQuery}
+              onRefreshAll={loadLedgerData}
             />
           </Suspense>
         )}

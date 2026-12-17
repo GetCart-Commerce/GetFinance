@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Search, ChevronDown, ChevronUp, ArrowDownLeft, ArrowUpRight, ArrowLeftRight } from 'lucide-react';
-import type { JournalEntry, Ledger } from '../lib/api';
+import { Search, ChevronDown, ChevronUp, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Pencil, Trash2 } from 'lucide-react';
+import { api, type JournalEntry, type Ledger } from '../lib/api';
 import { formatMinor } from '../lib/format';
 
 interface ActivityPageProps {
@@ -12,6 +12,7 @@ interface ActivityPageProps {
   onChangeMonth: (m: string) => void;
   onChangeAction: (a: string) => void;
   onChangeQuery: (q: string) => void;
+  onRefreshAll?: () => void;
 }
 
 const ACTIONS = [
@@ -32,9 +33,72 @@ export function ActivityPage({
   onChangeMonth,
   onChangeAction,
   onChangeQuery,
+  onRefreshAll,
 }: ActivityPageProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editDate, setEditDate] = useState('');
+  const [editMerchant, setEditMerchant] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editAmount, setEditAmount] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errMsg, setErrMsg] = useState('');
   const ccy = ledger.base_currency || 'IDR';
+
+  const canEditLines = (entry: JournalEntry) =>
+    entry.lines.length === 2 && entry.lines.every((l) => l.currency === ccy);
+
+  const startEdit = (entry: JournalEntry) => {
+    const pos = entry.lines.find((l) => l.base_amount_minor > 0);
+    setEditId(entry.id);
+    setEditDate(entry.tx_date);
+    setEditMerchant(entry.merchant || '');
+    setEditDesc(entry.description || '');
+    setEditAmount(pos ? String(pos.base_amount_minor / 100) : '');
+    setErrMsg('');
+  };
+
+  const handleSaveEntry = async (entry: JournalEntry) => {
+    setBusyId(entry.id);
+    setErrMsg('');
+    try {
+      const payload: { tx_date?: string; merchant?: string; description?: string; amount_minor?: number } = {
+        tx_date: editDate,
+        merchant: editMerchant.trim(),
+        description: editDesc.trim(),
+      };
+      if (canEditLines(entry) && editAmount.trim() !== '') {
+        const parsed = Number(editAmount.replace(/,/g, ''));
+        if (!Number.isFinite(parsed) || parsed <= 0) {
+          throw new Error('Enter a positive amount');
+        }
+        payload.amount_minor = Math.round(parsed * 100);
+      }
+      await api.updateEntry(ledger.id, entry.id, payload);
+      setEditId(null);
+      onRefreshAll?.();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Failed to update entry');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteEntry = async (entry: JournalEntry) => {
+    if (!window.confirm(`Delete "${entry.merchant || entry.description}" (${entry.tx_date})?`)) return;
+    setBusyId(entry.id);
+    setErrMsg('');
+    try {
+      await api.deleteEntry(ledger.id, entry.id);
+      if (expandedId === entry.id) setExpandedId(null);
+      if (editId === entry.id) setEditId(null);
+      onRefreshAll?.();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Failed to delete entry');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -82,6 +146,12 @@ export function ActivityPage({
         </div>
       </div>
 
+      {errMsg && (
+        <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-3 rounded-2xl">
+          {errMsg}
+        </div>
+      )}
+
       {/* Entries List */}
       <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
         {entries.length === 0 ? (
@@ -91,6 +161,7 @@ export function ActivityPage({
         ) : (
           entries.map((entry) => {
             const expanded = expandedId === entry.id;
+            const isEditing = editId === entry.id;
             const amt = entry.lines
               .filter((l) => l.base_amount_minor > 0)
               .reduce((s, l) => s + l.base_amount_minor, 0);
@@ -163,10 +234,85 @@ export function ActivityPage({
                 </button>
 
                 {expanded && (
-                  <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Account Flow (Source: {entry.source})
+                  <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Account Flow (Source: {entry.source})
+                      </div>
+                      {ledger.role !== 'viewer' && !isEditing && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => startEdit(entry)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === entry.id}
+                            onClick={() => handleDeleteEntry(entry)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
+
+                    {isEditing && (
+                      <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/80 p-3 space-y-2 text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="date"
+                            value={editDate}
+                            onChange={(e) => setEditDate(e.target.value)}
+                            className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                          />
+                          <input
+                            value={editMerchant}
+                            onChange={(e) => setEditMerchant(e.target.value)}
+                            placeholder="Merchant"
+                            className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                          />
+                          <input
+                            value={editDesc}
+                            onChange={(e) => setEditDesc(e.target.value)}
+                            placeholder="Description"
+                            className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 sm:col-span-2"
+                          />
+                          {canEditLines(entry) && (
+                            <input
+                              inputMode="decimal"
+                              value={editAmount}
+                              onChange={(e) => setEditAmount(e.target.value)}
+                              placeholder={`Amount (${ccy})`}
+                              className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums sm:col-span-2"
+                            />
+                          )}
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditId(null)}
+                            className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-semibold cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === entry.id}
+                            onClick={() => handleSaveEntry(entry)}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer"
+                          >
+                            {busyId === entry.id ? 'Saving...' : 'Save'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 space-y-1.5 text-xs">
                       {entry.lines.map((line) => (
                         <div key={line.id} className="flex items-center justify-between gap-2 tabular-nums">
@@ -196,3 +342,4 @@ export function ActivityPage({
     </div>
   );
 }
+

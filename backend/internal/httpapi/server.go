@@ -107,6 +107,8 @@ func (s *Server) Router() http.Handler {
 
 				lr.Get("/accounts", s.handleListAccounts)
 				lr.Post("/accounts", s.handleCreateAccount)
+				lr.Patch("/accounts/{accountID}", s.handleUpdateAccount)
+				lr.Post("/accounts/{accountID}/reconcile", s.handleReconcileAccount)
 				lr.Post("/accounts/{accountID}/archive", s.handleArchiveAccount)
 
 				lr.Get("/instruments", s.handleListInstruments)
@@ -116,6 +118,8 @@ func (s *Server) Router() http.Handler {
 
 				lr.Get("/entries", s.handleListEntries)
 				lr.Post("/entries", s.handleRecordAction)
+				lr.Patch("/entries/{entryID}", s.handleUpdateEntry)
+				lr.Delete("/entries/{entryID}", s.handleDeleteEntry)
 
 				lr.Post("/advisor/check", s.handleAffordabilityCheck)
 				lr.Post("/advisor/ask", s.handleAskAdvisor)
@@ -1243,3 +1247,95 @@ func (s *Server) handleArchiveAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"archived": true})
 }
+
+func (s *Server) handleUpdateAccount(w http.ResponseWriter, r *http.Request) {
+	lid, ok := s.authorizeLedger(w, r, "editor", "write")
+	if !ok {
+		return
+	}
+	aid, err := uuid.Parse(chi.URLParam(r, "accountID"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid account id")
+		return
+	}
+	var in ledger.UpdateAccountInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	acct, err := s.ledgerSvc.UpdateAccount(r.Context(), lid, aid, in)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, acct)
+}
+
+func (s *Server) handleReconcileAccount(w http.ResponseWriter, r *http.Request) {
+	lid, ok := s.authorizeLedger(w, r, "editor", "write")
+	if !ok {
+		return
+	}
+	aid, err := uuid.Parse(chi.URLParam(r, "accountID"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid account id")
+		return
+	}
+	var in struct {
+		TargetMinor int64  `json:"target_minor"`
+		PriceMicros *int64 `json:"price_micros,omitempty"`
+		Date        string `json:"date"`
+		Note        string `json:"note"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	entry, err := s.ledgerSvc.ReconcileAccount(r.Context(), lid, currentUser(r).ID, aid, in.TargetMinor, in.PriceMicros, in.Date, in.Note)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"entry": entry})
+}
+
+func (s *Server) handleUpdateEntry(w http.ResponseWriter, r *http.Request) {
+	lid, ok := s.authorizeLedger(w, r, "editor", "write")
+	if !ok {
+		return
+	}
+	eid, err := uuid.Parse(chi.URLParam(r, "entryID"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid entry id")
+		return
+	}
+	var in ledger.UpdateEntryInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	entry, err := s.ledgerSvc.UpdateEntry(r.Context(), lid, eid, in)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, entry)
+}
+
+func (s *Server) handleDeleteEntry(w http.ResponseWriter, r *http.Request) {
+	lid, ok := s.authorizeLedger(w, r, "editor", "write")
+	if !ok {
+		return
+	}
+	eid, err := uuid.Parse(chi.URLParam(r, "entryID"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid entry id")
+		return
+	}
+	if err := s.ledgerSvc.DeleteEntry(r.Context(), lid, eid); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"deleted": true})
+}
+

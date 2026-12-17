@@ -185,4 +185,88 @@ func TestHoldingsInstrumentsAndRevalue(t *testing.T) {
 	if resp.StatusCode != 400 {
 		t.Fatalf("archiving a funded account must fail, got %d", resp.StatusCode)
 	}
+
+	// Update account metadata (rename)
+	resp, raw = doJSON(t, c, "PATCH", fmt.Sprintf("%s/accounts/%s", api, bbca), map[string]any{"name": "BBCA IDX"}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("update account failed (%d): %s", resp.StatusCode, raw)
+	}
+
+	// Reconcile holding directly from 11 lots to 15 lots (at Rp 500,000/lot => Rp 7,500,000)
+	resp, raw = doJSON(t, c, "POST", fmt.Sprintf("%s/accounts/%s/reconcile", api, bbca), map[string]any{"target_minor": 15, "date": today, "note": "Counted 15 lots"}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("reconcile holding failed (%d): %s", resp.StatusCode, raw)
+	}
+	for _, h := range holdings() {
+		if h.Code == "BBCA" {
+			if h.Quantity != "15" || h.BookValueMinor != 750000000 || h.Name != "BBCA IDX" {
+				t.Fatalf("unexpected BBCA after reconcile: %+v", h)
+			}
+		}
+	}
+
+	// Reconcile to 0 and archive succeeds
+	resp, raw = doJSON(t, c, "POST", fmt.Sprintf("%s/accounts/%s/reconcile", api, bbca), map[string]any{"target_minor": 0, "date": today}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("reconcile to 0 failed (%d): %s", resp.StatusCode, raw)
+	}
+	resp, raw = doJSON(t, c, "POST", fmt.Sprintf("%s/accounts/%s/archive", api, bbca), nil, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("archive after zeroing failed (%d): %s", resp.StatusCode, raw)
+	}
+
+	// Entry edit and delete
+	nwBeforeEntry := netWorth()
+	var expID string
+	_, raw = doJSON(t, c, "GET", api+"/accounts", nil, nil)
+	var acctsResp struct {
+		Accounts []struct {
+			ID          string `json:"id"`
+			AccountType string `json:"account_type"`
+		} `json:"accounts"`
+	}
+	_ = json.Unmarshal(raw, &acctsResp)
+	for _, a := range acctsResp.Accounts {
+		if a.AccountType == "expense" {
+			expID = a.ID
+			break
+		}
+	}
+	resp, raw = doJSON(t, c, "POST", api+"/entries", map[string]any{
+		"tx_date":         today,
+		"ux_action":       "spend",
+		"amount_minor":    5000000,
+		"from_account_id": checking,
+		"to_account_id":   expID,
+		"merchant":        "Coffee",
+		"description":     "Latte",
+	}, nil)
+	if resp.StatusCode != 201 {
+		t.Fatalf("create spend failed (%d): %s", resp.StatusCode, raw)
+	}
+	var createdEntry struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(raw, &createdEntry)
+	if nw := netWorth(); nw != nwBeforeEntry-5000000 {
+		t.Fatalf("net worth after spend: got %d want %d", nw, nwBeforeEntry-5000000)
+	}
+	resp, raw = doJSON(t, c, "PATCH", fmt.Sprintf("%s/entries/%s", api, createdEntry.ID), map[string]any{
+		"merchant":     "Coffee Shop",
+		"amount_minor": 7500000,
+	}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("patch entry failed (%d): %s", resp.StatusCode, raw)
+	}
+	if nw := netWorth(); nw != nwBeforeEntry-7500000 {
+		t.Fatalf("net worth after patch: got %d want %d", nw, nwBeforeEntry-7500000)
+	}
+	resp, raw = doJSON(t, c, "DELETE", fmt.Sprintf("%s/entries/%s", api, createdEntry.ID), nil, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("delete entry failed (%d): %s", resp.StatusCode, raw)
+	}
+	if nw := netWorth(); nw != nwBeforeEntry {
+		t.Fatalf("net worth after delete: got %d want %d", nw, nwBeforeEntry)
+	}
 }
+

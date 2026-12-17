@@ -12,9 +12,12 @@ import {
   Check,
   ArrowRightLeft,
   FileText,
+  Pencil,
+  Archive,
+  X,
 } from 'lucide-react';
 import { api, type Account, type Holding, type Instrument, type Ledger, type ParsedStatement } from '../lib/api';
-import { formatMinor, formatQuantity, parseHumanAmountToMinor, setInstruments as registerInstruments, todayISO } from '../lib/format';
+import { formatMinor, formatQuantity, getInstrument, parseHumanAmountToMinor, setInstruments as registerInstruments, todayISO } from '../lib/format';
 
 interface WalletsPageProps {
   ledgers: Ledger[];
@@ -143,6 +146,95 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
       loadHoldings();
     } catch (err) {
       setHoldMsg(err instanceof Error ? err.message : 'Failed to add instrument');
+    }
+  };
+
+  const [showEmpty, setShowEmpty] = useState(false);
+  const [editingAcct, setEditingAcct] = useState<Account | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editSubtype, setEditSubtype] = useState('');
+  const [editBalance, setEditBalance] = useState('');
+  const [editNote, setEditNote] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+  const [editErr, setEditErr] = useState('');
+
+  const holdingByAcct = useMemo(() => {
+    const m = new Map<string, Holding>();
+    for (const h of holdings) m.set(h.account_id, h);
+    return m;
+  }, [holdings]);
+
+  const nonFiatHoldings = useMemo(
+    () => holdings.filter((h) => h.kind !== 'fiat'),
+    [holdings],
+  );
+
+  const openEdit = (a: Account) => {
+    const inst = getInstrument(a.currency);
+    const decimals = inst?.decimals ?? 2;
+    const rawVal = a.account_type === 'liability' ? -a.balance_minor : a.balance_minor;
+    const major = rawVal / Math.pow(10, decimals);
+    setEditingAcct(a);
+    setEditName(a.name);
+    setEditSubtype(a.subtype);
+    setEditBalance(decimals === 0 ? String(Math.round(major)) : String(Number(major.toFixed(decimals))));
+    setEditNote('');
+    setEditErr('');
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAcct) return;
+    setEditBusy(true);
+    setEditErr('');
+    try {
+      const nameTrim = editName.trim();
+      if (!nameTrim) throw new Error('Account name is required');
+      if (nameTrim !== editingAcct.name || editSubtype !== editingAcct.subtype) {
+        await api.updateAccount(activeLedger.id, editingAcct.id, {
+          name: nameTrim,
+          subtype: editSubtype,
+        });
+      }
+      const inst = getInstrument(editingAcct.currency);
+      const decimals = inst?.decimals ?? 2;
+      const cleaned = editBalance.trim().replace(/,/g, '');
+      const parsed = Number(cleaned);
+      if (!Number.isFinite(parsed)) {
+        throw new Error('Enter a valid number for current balance');
+      }
+      const signedMajor = editingAcct.account_type === 'liability' ? -parsed : parsed;
+      const targetMinor = Math.round(signedMajor * Math.pow(10, decimals));
+      if (targetMinor !== editingAcct.balance_minor) {
+        await api.reconcileAccount(activeLedger.id, editingAcct.id, {
+          target_minor: targetMinor,
+          date: todayISO(),
+          note: editNote.trim() || 'Direct balance update',
+        });
+      }
+      setEditingAcct(null);
+      loadHoldings();
+      onRefreshAll();
+    } catch (err) {
+      setEditErr(err instanceof Error ? err.message : 'Failed to save changes');
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
+  const handleArchiveEdit = async () => {
+    if (!editingAcct) return;
+    setEditBusy(true);
+    setEditErr('');
+    try {
+      await api.archiveAccount(activeLedger.id, editingAcct.id);
+      setEditingAcct(null);
+      loadHoldings();
+      onRefreshAll();
+    } catch (err) {
+      setEditErr(err instanceof Error ? err.message : 'Failed to archive account');
+    } finally {
+      setEditBusy(false);
     }
   };
 
@@ -422,129 +514,290 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
         </form>
       )}
 
-      {/* Holdings in native units */}
-      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-violet-600" />
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Holdings (real quantity)</h2>
-          </div>
-          {activeLedger.role !== 'viewer' && (
-            <button
-              onClick={() => setShowCustom((v) => !v)}
-              className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 cursor-pointer"
-            >
-              Add custom instrument
-            </button>
-          )}
-        </div>
-        {showCustom && (
-          <form onSubmit={handleAddCustom} className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-            <input required value={custCode} onChange={(e) => setCustCode(e.target.value)} placeholder="Code (e.g. PLTN)" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
-            <input required value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="Name" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
-            <select value={custKind} onChange={(e) => setCustKind(e.target.value)} className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-              {['crypto', 'metal', 'stock_idx', 'stock_foreign', 'fund', 'bond', 'other'].map((k) => (
-                <option key={k} value={k}>{k.replace('_', ' ')}</option>
-              ))}
-            </select>
-            <input value={custUnit} onChange={(e) => setCustUnit(e.target.value)} placeholder="Unit (lot, gr, unit)" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
-            <input type="number" min={0} max={8} value={custDecimals} onChange={(e) => setCustDecimals(e.target.value)} placeholder="Decimals" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
-            <button type="submit" className="col-span-2 sm:col-span-5 px-4 py-2 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer">Save instrument</button>
-          </form>
-        )}
-        {holdMsg && <div className="text-xs text-emerald-600">{holdMsg}</div>}
-        {holdings.length === 0 ? (
-          <div className="text-xs text-slate-400">No holdings yet. Create an account whose currency is a stock, crypto, metal or foreign currency.</div>
-        ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {holdings.map((h) => (
-              <div key={h.account_id} className="py-3 space-y-1">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-semibold text-slate-900 dark:text-white">{h.name}</div>
-                    <div className="text-[11px] text-slate-400 uppercase">{h.kind.replace('_', ' ')}</div>
-                  </div>
-                  <div className="text-right tabular-nums">
-                    <div className="text-sm font-bold text-slate-900 dark:text-white">
-                      {formatQuantity(h.quantity_minor, h.code, h.unit_label, h.decimals)}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {formatMinor(h.market_value_minor, ccy)}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                  <span>
-                    {h.price_micros > 0
-                      ? `@ ${formatMinor(Math.round(h.price_micros / 10_000), ccy)} per ${h.unit_label}${h.price_date ? ` on ${h.price_date}` : ''}`
-                      : 'No price set (valued at cost)'}
-                    {h.price_stale && h.price_micros > 0 && (
-                      <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">stale</span>
-                    )}
-                  </span>
-                  {activeLedger.role !== 'viewer' && h.code !== ccy && (
-                    priceEdit === h.code ? (
-                      <span className="flex items-center gap-1">
-                        <input
-                          autoFocus
-                          inputMode="decimal"
-                          value={priceInput}
-                          onChange={(e) => setPriceInput(e.target.value)}
-                          placeholder={`Rp per ${h.unit_label}`}
-                          className="w-28 rounded-lg px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
-                        />
-                        <button onClick={() => handleSetPrice(h.code)} className="px-2 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">Save</button>
-                        <button onClick={() => setPriceEdit(null)} className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">Cancel</button>
-                      </span>
-                    ) : (
-                      <button
-                        onClick={() => { setPriceEdit(h.code); setPriceInput(''); }}
-                        className="font-semibold text-emerald-700 dark:text-emerald-400 cursor-pointer"
-                      >
-                        Update price
-                      </button>
-                    )
-                  )}
-                </div>
+      {/* 1. Liquid Cash & Bank (Top Priority) */}
+      {(() => {
+        const allLiquid = [...groupedAccounts.liquid].sort((a, b) => b.base_balance_minor - a.base_balance_minor);
+        const visibleLiquid = showEmpty ? allLiquid : allLiquid.filter((a) => a.balance_minor !== 0 || a.base_balance_minor !== 0);
+        const hiddenLiquidCount = allLiquid.length - visibleLiquid.length;
+        const liquidTotal = allLiquid.reduce((s, a) => s + a.base_balance_minor, 0);
+        return (
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Landmark className="w-4 h-4 text-sky-600" />
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">Liquid Cash &amp; Bank</h2>
               </div>
-            ))}
+              <div className="flex items-center gap-3">
+                {hiddenLiquidCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowEmpty((v) => !v)}
+                    className="text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 cursor-pointer"
+                  >
+                    {showEmpty ? 'Hide empty' : `Show ${hiddenLiquidCount} empty`}
+                  </button>
+                )}
+                <span className="text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">
+                  {formatMinor(liquidTotal, ccy)}
+                </span>
+              </div>
+            </div>
+            {visibleLiquid.length === 0 ? (
+              <div className="text-xs text-slate-400">No liquid accounts yet.</div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {visibleLiquid.map((a) => {
+                  const h = holdingByAcct.get(a.id);
+                  return (
+                    <div key={a.id} className="py-2.5 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{a.name}</div>
+                          <div className="text-[11px] text-slate-400 uppercase">{a.currency} &middot; {a.subtype}</div>
+                        </div>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <div className="text-right tabular-nums">
+                            <div className={`text-sm font-bold ${a.balance_minor < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
+                              {formatMinor(a.balance_minor, a.currency)}
+                            </div>
+                            {a.currency !== ccy && (
+                              <div className="text-[11px] text-slate-400">
+                                {formatMinor(a.base_balance_minor, ccy)}
+                              </div>
+                            )}
+                          </div>
+                          {activeLedger.role !== 'viewer' && (
+                            <button
+                              type="button"
+                              onClick={() => openEdit(a)}
+                              title="Edit account or balance"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {a.currency !== ccy && h && (
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                          <span>
+                            {h.price_micros > 0
+                              ? `@ ${formatMinor(Math.round(h.price_micros / 10_000), ccy)} per ${h.unit_label}${h.price_date ? ` on ${h.price_date}` : ''}`
+                              : 'No FX rate set'}
+                          </span>
+                          {activeLedger.role !== 'viewer' && (
+                            priceEdit === h.code ? (
+                              <span className="flex items-center gap-1">
+                                <input
+                                  autoFocus
+                                  inputMode="decimal"
+                                  value={priceInput}
+                                  onChange={(e) => setPriceInput(e.target.value)}
+                                  placeholder={`Rp per ${h.unit_label}`}
+                                  className="w-28 rounded-lg px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                                />
+                                <button type="button" onClick={() => handleSetPrice(h.code)} className="px-2 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">Save</button>
+                                <button type="button" onClick={() => setPriceEdit(null)} className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">Cancel</button>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => { setPriceEdit(h.code); setPriceInput(''); }}
+                                className="font-semibold text-emerald-700 dark:text-emerald-400 cursor-pointer"
+                              >
+                                Update rate
+                              </button>
+                            )
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        );
+      })()}
 
-      {/* Accounts Groups */}
+      {/* 2. Holdings in native units (Stocks, Crypto, Metals) */}
+      {(() => {
+        const sortedHoldings = [...nonFiatHoldings].sort((a, b) => b.market_value_minor - a.market_value_minor);
+        const holdingsTotal = sortedHoldings.reduce((s, h) => s + h.market_value_minor, 0);
+        return (
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-violet-600" />
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">Holdings (Stocks, Crypto, Gold)</h2>
+              </div>
+              <div className="flex items-center gap-3">
+                {activeLedger.role !== 'viewer' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCustom((v) => !v)}
+                    className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 cursor-pointer"
+                  >
+                    + Custom instrument
+                  </button>
+                )}
+                <span className="text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">
+                  {formatMinor(holdingsTotal, ccy)}
+                </span>
+              </div>
+            </div>
+            {showCustom && (
+              <form onSubmit={handleAddCustom} className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                <input required value={custCode} onChange={(e) => setCustCode(e.target.value)} placeholder="Code (e.g. PLTN)" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                <input required value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="Name" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                <select value={custKind} onChange={(e) => setCustKind(e.target.value)} className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  {['crypto', 'metal', 'stock_idx', 'stock_foreign', 'fund', 'bond', 'other'].map((k) => (
+                    <option key={k} value={k}>{k.replace('_', ' ')}</option>
+                  ))}
+                </select>
+                <input value={custUnit} onChange={(e) => setCustUnit(e.target.value)} placeholder="Unit (lot, gr, unit)" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                <input type="number" min={0} max={8} value={custDecimals} onChange={(e) => setCustDecimals(e.target.value)} placeholder="Decimals" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                <button type="submit" className="col-span-2 sm:col-span-5 px-4 py-2 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer">Save instrument</button>
+              </form>
+            )}
+            {holdMsg && <div className="text-xs text-emerald-600">{holdMsg}</div>}
+            {sortedHoldings.length === 0 ? (
+              <div className="text-xs text-slate-400">No holdings yet. Create an account whose currency is a stock, crypto, or metal.</div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {sortedHoldings.map((h) => {
+                  const acctObj = accounts.find((a) => a.id === h.account_id);
+                  return (
+                    <div key={h.account_id} className="py-3 space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-semibold text-slate-900 dark:text-white">{h.name}</div>
+                          <div className="text-[11px] text-slate-400 uppercase">{h.kind.replace('_', ' ')}</div>
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                          <div className="text-right tabular-nums">
+                            <div className="text-sm font-bold text-slate-900 dark:text-white">
+                              {formatQuantity(h.quantity_minor, h.code, h.unit_label, h.decimals)}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {formatMinor(h.market_value_minor, ccy)}
+                            </div>
+                          </div>
+                          {activeLedger.role !== 'viewer' && acctObj && (
+                            <button
+                              type="button"
+                              onClick={() => openEdit(acctObj)}
+                              title="Edit quantity or name"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                        <span>
+                          {h.price_micros > 0
+                            ? `@ ${formatMinor(Math.round(h.price_micros / 10_000), ccy)} per ${h.unit_label}${h.price_date ? ` on ${h.price_date}` : ''}`
+                            : 'No price set (valued at cost)'}
+                          {h.price_stale && h.price_micros > 0 && (
+                            <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">stale</span>
+                          )}
+                        </span>
+                        {activeLedger.role !== 'viewer' && (
+                          priceEdit === h.code ? (
+                            <span className="flex items-center gap-1">
+                              <input
+                                autoFocus
+                                inputMode="decimal"
+                                value={priceInput}
+                                onChange={(e) => setPriceInput(e.target.value)}
+                                placeholder={`Rp per ${h.unit_label}`}
+                                className="w-28 rounded-lg px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                              />
+                              <button type="button" onClick={() => handleSetPrice(h.code)} className="px-2 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">Save</button>
+                              <button type="button" onClick={() => setPriceEdit(null)} className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">Cancel</button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => { setPriceEdit(h.code); setPriceInput(''); }}
+                              className="font-semibold text-emerald-700 dark:text-emerald-400 cursor-pointer"
+                            >
+                              Update price
+                            </button>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* 3. Other Investments, Liabilities & Receivables */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {[
-          { title: 'Liquid Cash & Bank', icon: Landmark, color: 'text-sky-600', list: groupedAccounts.liquid },
-          { title: 'Investments & Goal Buckets', icon: TrendingUp, color: 'text-violet-600', list: groupedAccounts.invest },
           { title: 'Credit Cards & Liabilities', icon: CreditCard, color: 'text-rose-500', list: groupedAccounts.debt },
+          { title: 'Other Investments & Goal Buckets', icon: TrendingUp, color: 'text-violet-600', list: groupedAccounts.invest },
           { title: 'Receivables (Split Bills)', icon: ArrowRightLeft, color: 'text-amber-500', list: groupedAccounts.recv },
         ].map((grp) => {
           const Icon = grp.icon;
+          const visible = showEmpty ? grp.list : grp.list.filter((a) => a.balance_minor !== 0 || a.base_balance_minor !== 0);
+          const hiddenCount = grp.list.length - visible.length;
           return (
             <div key={grp.title} className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
-              <div className="flex items-center gap-2 mb-3">
-                <Icon className={`w-4 h-4 ${grp.color}`} />
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">{grp.title}</h2>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <Icon className={`w-4 h-4 ${grp.color}`} />
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">{grp.title}</h2>
+                </div>
+                {hiddenCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowEmpty((v) => !v)}
+                    className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 cursor-pointer"
+                  >
+                    {showEmpty ? 'Hide empty' : `Show ${hiddenCount} empty`}
+                  </button>
+                )}
               </div>
-              {grp.list.length === 0 ? (
-                <div className="text-xs text-slate-400">No accounts in this group yet.</div>
+              {visible.length === 0 ? (
+                <div className="text-xs text-slate-400">No active accounts in this group.</div>
               ) : (
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {grp.list.map((a) => (
+                  {visible.map((a) => (
                     <div key={a.id} className="py-2.5 flex items-center justify-between gap-2">
-                      <div>
-                        <div className="text-sm font-semibold text-slate-900 dark:text-white">{a.name}</div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{a.name}</div>
                         <div className="text-[11px] text-slate-400 uppercase">{a.currency} &middot; {a.subtype}</div>
                       </div>
-                      <div className="text-right tabular-nums">
-                        <div className={`text-sm font-bold ${a.account_type === 'liability' && a.balance_minor < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
-                          {formatMinor(a.account_type === 'liability' ? -a.balance_minor : a.balance_minor, a.currency)}
-                        </div>
-                        {a.currency !== ccy && (
-                          <div className="text-[11px] text-slate-400">
-                            {formatMinor(a.account_type === 'liability' ? -a.base_balance_minor : a.base_balance_minor, ccy)}
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <div className="text-right tabular-nums">
+                          <div className={`text-sm font-bold ${a.account_type === 'liability' && a.balance_minor < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
+                            {formatMinor(a.account_type === 'liability' ? -a.balance_minor : a.balance_minor, a.currency)}
                           </div>
+                          {a.currency !== ccy && (
+                            <div className="text-[11px] text-slate-400">
+                              {formatMinor(a.account_type === 'liability' ? -a.base_balance_minor : a.base_balance_minor, ccy)}
+                            </div>
+                          )}
+                        </div>
+                        {activeLedger.role !== 'viewer' && (
+                          <button
+                            type="button"
+                            onClick={() => openEdit(a)}
+                            title="Edit account or balance"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
                         )}
                       </div>
                     </div>
@@ -555,6 +808,128 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
           );
         })}
       </div>
+
+      {/* Edit Account / Direct Balance Reconciliation Modal */}
+      {editingAcct && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form
+            onSubmit={handleSaveEdit}
+            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Edit Account</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Update balance directly without creating a manual transaction
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingAcct(null)}
+                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Account Name</label>
+                <input
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Current {editingAcct.account_type === 'liability' ? 'Owed Balance' : 'Balance / Quantity'} ({getInstrument(editingAcct.currency)?.unit_label || editingAcct.currency})
+                </label>
+                <input
+                  required
+                  inputMode="decimal"
+                  value={editBalance}
+                  onChange={(e) => setEditBalance(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base font-bold tabular-nums"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Any difference is automatically synced against Opening Balance / Valuation (does not affect monthly spending).
+                </p>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Bucket / Subtype</label>
+                <select
+                  value={editSubtype}
+                  onChange={(e) => setEditSubtype(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+                >
+                  <option value="checking">Bank Checking (Liquid)</option>
+                  <option value="cash">Cash / RDN (Liquid)</option>
+                  <option value="ewallet">E-Wallet (Liquid)</option>
+                  <option value="fx_cash">Foreign Currency Cash (Liquid)</option>
+                  <option value="stocks">Stocks (Investment)</option>
+                  <option value="crypto">Crypto (Investment)</option>
+                  <option value="gold">Gold / Metal (Investment)</option>
+                  <option value="rdpu">RDPU (Investment)</option>
+                  <option value="rdpt">RDPT / Index (Investment)</option>
+                  <option value="sbn">SBN / Bonds (Investment)</option>
+                  <option value="credit_card">Credit Card (Liability)</option>
+                  <option value="general">General</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Note (optional)</label>
+                <input
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  placeholder="e.g. Checked m-BCA balance"
+                  className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                />
+              </div>
+            </div>
+
+            {editErr && (
+              <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-2.5 rounded-xl">
+                {editErr}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                disabled={editBusy || editingAcct.balance_minor !== 0 || editingAcct.base_balance_minor !== 0}
+                onClick={handleArchiveEdit}
+                title={editingAcct.balance_minor === 0 ? 'Archive this unused account' : 'Set balance to 0 and save first to archive'}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Archive className="w-3.5 h-3.5" />
+                <span>Archive</span>
+              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingAcct(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editBusy}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {editBusy ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
 
       {/* Bank Statement PDF & CSV Importer */}
       <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">

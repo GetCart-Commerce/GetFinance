@@ -337,6 +337,17 @@ export const api = {
     request<{ revaluation_entries: number }>(`/api/v1/ledgers/${ledgerId}/prices`, { method: 'POST', body: JSON.stringify(body) }),
   archiveAccount: (ledgerId: string, accountId: string) =>
     request<unknown>(`/api/v1/ledgers/${ledgerId}/accounts/${accountId}/archive`, { method: 'POST' }),
+  updateAccount: (ledgerId: string, accountId: string, body: { name?: string; subtype?: string; monthly_budget_minor?: number }) =>
+    request<Account>(`/api/v1/ledgers/${ledgerId}/accounts/${accountId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  reconcileAccount: (
+    ledgerId: string,
+    accountId: string,
+    body: { target_minor: number; price_micros?: number; date?: string; note?: string },
+  ) =>
+    request<{ entry: JournalEntry | null }>(`/api/v1/ledgers/${ledgerId}/accounts/${accountId}/reconcile`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   createAccount: (ledgerId: string, body: { name: string; account_type: string; subtype: string; currency: string; monthly_budget_minor?: number }) =>
     request<Account>(`/api/v1/ledgers/${ledgerId}/accounts`, { method: 'POST', body: JSON.stringify(body) }),
   listEntries: (ledgerId: string, params?: { month?: string; action?: string; q?: string }) => {
@@ -348,6 +359,25 @@ export const api = {
   },
   recordAction: (ledgerId: string, body: RecordActionPayload) =>
     request<JournalEntry>(`/api/v1/ledgers/${ledgerId}/entries`, { method: 'POST', body: JSON.stringify(body) }),
+  updateEntry: (
+    ledgerId: string,
+    entryId: string,
+    body: {
+      tx_date?: string;
+      merchant?: string;
+      description?: string;
+      notes?: string;
+      amount_minor?: number;
+      from_account_id?: string;
+      to_account_id?: string;
+    },
+  ) =>
+    request<JournalEntry>(`/api/v1/ledgers/${ledgerId}/entries/${entryId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  deleteEntry: (ledgerId: string, entryId: string) =>
+    request<{ deleted: boolean }>(`/api/v1/ledgers/${ledgerId}/entries/${entryId}`, { method: 'DELETE' }),
 
   checkAffordability: (ledgerId: string, month: string, body: { amount_minor: number; item_name: string; category_account_id?: string }) =>
     request<CheckResult>(`/api/v1/ledgers/${ledgerId}/advisor/check?month=${encodeURIComponent(month)}`, { method: 'POST', body: JSON.stringify(body) }),
