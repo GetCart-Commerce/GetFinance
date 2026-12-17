@@ -1,7 +1,31 @@
-import React, { useState } from 'react';
-import { Search, ChevronDown, ChevronUp, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Pencil, Trash2, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  Search,
+  ChevronDown,
+  ChevronUp,
+  ArrowDownLeft,
+  ArrowUpRight,
+  ArrowLeftRight,
+  Pencil,
+  Trash2,
+  X,
+  SlidersHorizontal,
+  Layers,
+  RotateCcw,
+} from 'lucide-react';
 import { api, type Account, type JournalEntry, type Ledger } from '../lib/api';
-import { formatMinor } from '../lib/format';
+import { formatMinor, parseHumanAmountToMinor } from '../lib/format';
+import {
+  DEFAULT_ACTIVITY_FILTERS,
+  countActiveFilters,
+  entryTotalMinor,
+  filterAndSortEntries,
+  groupEntries,
+  type ActivityFilters,
+  type BudgetStatusFilter,
+  type GroupByMode,
+  type SortByMode,
+} from '../lib/activityFilter';
 
 interface ActivityPageProps {
   ledger: Ledger;
@@ -27,6 +51,14 @@ const ACTIONS = [
   { key: 'sync', label: 'Sync' },
 ];
 
+const GROUP_OPTIONS: { key: GroupByMode; label: string }[] = [
+  { key: 'none', label: 'List' },
+  { key: 'category', label: 'Category & Budget' },
+  { key: 'account', label: 'Account' },
+  { key: 'date', label: 'Date' },
+  { key: 'action', label: 'Type' },
+];
+
 export function ActivityPage({
   ledger,
   accounts = [],
@@ -49,8 +81,87 @@ export function ActivityPage({
   const [editAmount, setEditAmount] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState('');
+
+  // Advanced filter & grouping state
+  const [groupBy, setGroupBy] = useState<GroupByMode>('none');
+  const [showFilters, setShowFilters] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [localAccountId, setLocalAccountId] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [budgetStatus, setBudgetStatus] = useState<BudgetStatusFilter>('all');
+  const [sourceFilter, setSourceFilter] = useState('');
+  const [minAmountInput, setMinAmountInput] = useState('');
+  const [maxAmountInput, setMaxAmountInput] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [sortBy, setSortBy] = useState<SortByMode>('date_desc');
+
   const ccy = ledger.base_currency || 'IDR';
-  const activeAccountObj = accountFilter ? accounts.find((a) => a.id === accountFilter) : undefined;
+  const effectiveAccountId = accountFilter || localAccountId;
+
+  const walletAccounts = useMemo(
+    () =>
+      accounts
+        .filter((a) => a.account_type === 'asset' || a.account_type === 'liability')
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [accounts],
+  );
+  const categoryAccounts = useMemo(
+    () =>
+      accounts
+        .filter((a) => a.account_type === 'expense' || a.account_type === 'income')
+        .sort((a, b) => a.account_type.localeCompare(b.account_type) || a.name.localeCompare(b.name)),
+    [accounts],
+  );
+
+  const filters: ActivityFilters = useMemo(
+    () => ({
+      accountId: effectiveAccountId,
+      categoryId,
+      budgetStatus,
+      source: sourceFilter,
+      minAmountMinor: minAmountInput.trim() ? parseHumanAmountToMinor(minAmountInput) : 0,
+      maxAmountMinor: maxAmountInput.trim() ? parseHumanAmountToMinor(maxAmountInput) : 0,
+      dateFrom,
+      dateTo,
+      sortBy,
+    }),
+    [effectiveAccountId, categoryId, budgetStatus, sourceFilter, minAmountInput, maxAmountInput, dateFrom, dateTo, sortBy],
+  );
+
+  const activeFilterCount = useMemo(() => countActiveFilters(filters), [filters]);
+  const filteredEntries = useMemo(
+    () => filterAndSortEntries(entries, accounts, filters),
+    [entries, accounts, filters],
+  );
+  const groups = useMemo(
+    () => groupEntries(filteredEntries, accounts, groupBy),
+    [filteredEntries, accounts, groupBy],
+  );
+
+  const totals = useMemo(() => {
+    let spend = 0;
+    let income = 0;
+    for (const e of filteredEntries) {
+      const amt = entryTotalMinor(e);
+      if (e.ux_action === 'spend') spend += amt;
+      if (e.ux_action === 'income') income += amt;
+    }
+    return { spend, income, net: income - spend };
+  }, [filteredEntries]);
+
+  const resetAllFilters = () => {
+    setLocalAccountId('');
+    onChangeAccountFilter?.('');
+    setCategoryId('');
+    setBudgetStatus('all');
+    setSourceFilter('');
+    setMinAmountInput('');
+    setMaxAmountInput('');
+    setDateFrom('');
+    setDateTo('');
+    setSortBy('date_desc');
+  };
 
   const canEditLines = (entry: JournalEntry) =>
     entry.lines.length === 2 && entry.lines.every((l) => l.currency === ccy);
@@ -107,21 +218,222 @@ export function ActivityPage({
     }
   };
 
+  const toggleAllGroups = () => {
+    const anyExpanded = groups.some((g) => !collapsedGroups[g.key]);
+    const next: Record<string, boolean> = {};
+    for (const g of groups) next[g.key] = anyExpanded;
+    setCollapsedGroups(next);
+  };
+
+  const renderEntryRow = (entry: JournalEntry) => {
+    const expanded = expandedId === entry.id;
+    const isEditing = editId === entry.id;
+    const amt = entryTotalMinor(entry);
+    const isIncome = entry.ux_action === 'income';
+    const isSpend = entry.ux_action === 'spend';
+    const debitAcct = entry.lines.find((l) => l.amount_minor > 0)?.account_name;
+    const creditAcct = entry.lines.find((l) => l.amount_minor < 0)?.account_name;
+
+    return (
+      <div key={entry.id} className="p-4">
+        <button
+          type="button"
+          onClick={() => setExpandedId(expanded ? null : entry.id)}
+          className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                isIncome
+                  ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'
+                  : isSpend
+                    ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400'
+                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+            >
+              {isIncome ? (
+                <ArrowDownLeft className="w-4 h-4" />
+              ) : isSpend ? (
+                <ArrowUpRight className="w-4 h-4" />
+              ) : (
+                <ArrowLeftRight className="w-4 h-4" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                  {entry.merchant || entry.description}
+                </span>
+                <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                  {entry.ux_action}
+                </span>
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                {entry.tx_date}
+                {creditAcct && debitAcct ? ` · ${creditAcct} -> ${debitAcct}` : ''}
+                {entry.paid_by_name ? ` · Paid by ${entry.paid_by_name}` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span
+              className={`text-sm font-bold tabular-nums ${
+                isIncome
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : isSpend
+                    ? 'text-slate-900 dark:text-white'
+                    : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              {isIncome ? '+' : isSpend ? '-' : ''}
+              {formatMinor(amt, ccy)}
+            </span>
+            {expanded ? (
+              <ChevronUp className="w-4 h-4 text-slate-400" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-slate-400" />
+            )}
+          </div>
+        </button>
+
+        {expanded && (
+          <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Account Flow (Source: {entry.source})
+              </div>
+              {ledger.role !== 'viewer' && !isEditing && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => startEdit(entry)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === entry.id}
+                    onClick={() => handleDeleteEntry(entry)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {isEditing && (
+              <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/80 p-3 space-y-2 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    value={editDate}
+                    onChange={(e) => setEditDate(e.target.value)}
+                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                  />
+                  <input
+                    value={editMerchant}
+                    onChange={(e) => setEditMerchant(e.target.value)}
+                    placeholder="Merchant"
+                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                  />
+                  <input
+                    value={editDesc}
+                    onChange={(e) => setEditDesc(e.target.value)}
+                    placeholder="Description"
+                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 sm:col-span-2"
+                  />
+                  {canEditLines(entry) && (
+                    <input
+                      inputMode="decimal"
+                      value={editAmount}
+                      onChange={(e) => setEditAmount(e.target.value)}
+                      placeholder={`Amount (${ccy})`}
+                      className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums sm:col-span-2"
+                    />
+                  )}
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditId(null)}
+                    className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === entry.id}
+                    onClick={() => handleSaveEntry(entry)}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer"
+                  >
+                    {busyId === entry.id ? 'Saving...' : 'Save'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 space-y-1.5 text-xs">
+              {entry.lines.map((line) => (
+                <div key={line.id} className="flex items-center justify-between gap-2 tabular-nums">
+                  <div>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">{line.account_name}</span>
+                    <span className="ml-1.5 text-[10px] uppercase text-slate-400">{line.account_type}</span>
+                  </div>
+                  <div className={line.amount_minor >= 0 ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'}>
+                    {line.amount_minor >= 0 ? '+ ' : '- '}
+                    {formatMinor(Math.abs(line.amount_minor), line.currency)}
+                    {line.currency !== ccy && (
+                      <span className="text-slate-400 font-normal ml-1">
+                        ({formatMinor(Math.abs(line.base_amount_minor), ccy)})
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const activeAccountObj = effectiveAccountId ? accounts.find((a) => a.id === effectiveAccountId) : undefined;
+  const activeCategoryObj = categoryId ? accounts.find((a) => a.id === categoryId) : undefined;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Activity</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Plain-language actions backed by strict zero-sum double-entry lines
+            Filter, group by category &amp; budget or account, and edit entries inline
           </p>
         </div>
-        <input
-          type="month"
-          value={month}
-          onChange={(e) => onChangeMonth(e.target.value)}
-          className="rounded-xl px-3 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 tabular-nums self-start sm:self-auto"
-        />
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => onChangeMonth(e.target.value)}
+            className="rounded-xl px-3 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 tabular-nums"
+          />
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+              showFilters || activeFilterCount > 0
+                ? 'bg-emerald-600 text-white border-emerald-600'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+          </button>
+        </div>
       </div>
 
       {/* Search & Action Filter */}
@@ -153,19 +465,274 @@ export function ActivityPage({
         </div>
       </div>
 
-      {accountFilter && (
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-            <span>Account: {activeAccountObj ? activeAccountObj.name : accountFilter.slice(0, 8)}</span>
-            <button
-              type="button"
-              onClick={() => onChangeAccountFilter?.('')}
-              aria-label="Clear account filter"
-              className="p-0.5 rounded-full hover:bg-emerald-200/70 dark:hover:bg-emerald-900 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+      {/* Group By Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1 shrink-0">
+            <Layers className="w-3.5 h-3.5" />
+            Group:
           </span>
+          {GROUP_OPTIONS.map((opt) => (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={() => {
+                setGroupBy(opt.key);
+                setCollapsedGroups({});
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer ${
+                groupBy === opt.key
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        {groupBy !== 'none' && groups.length > 0 && (
+          <button
+            type="button"
+            onClick={toggleAllGroups}
+            className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+          >
+            {groups.some((g) => !collapsedGroups[g.key]) ? 'Collapse all' : 'Expand all'}
+          </button>
+        )}
+      </div>
+
+      {/* Collapsible Advanced Filters Panel */}
+      {showFilters && (
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-slate-800 dark:text-slate-100">Advanced Filters</span>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-semibold cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reset all</span>
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Account / Wallet</label>
+              <select
+                value={effectiveAccountId}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setLocalAccountId(v);
+                  onChangeAccountFilter?.(v);
+                }}
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              >
+                <option value="">All accounts</option>
+                {walletAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({a.currency})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Category</label>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              >
+                <option value="">All categories</option>
+                {categoryAccounts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.account_type})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Budget Status</label>
+              <select
+                value={budgetStatus}
+                onChange={(e) => setBudgetStatus(e.target.value as BudgetStatusFilter)}
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              >
+                <option value="all">All categories</option>
+                <option value="over">Over budget (&gt;100%)</option>
+                <option value="near">Near cap (80% to 100%)</option>
+                <option value="has_budget">Has monthly budget cap</option>
+                <option value="unbudgeted">No budget cap</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Source</label>
+              <select
+                value={sourceFilter}
+                onChange={(e) => setSourceFilter(e.target.value)}
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              >
+                <option value="">All sources</option>
+                <option value="manual">Manual</option>
+                <option value="csv_import">Gmail / CSV Import</option>
+                <option value="pdf_import">PDF Statement</option>
+                <option value="mcp">MCP / AI</option>
+                <option value="ai_chat">AI Chat</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Min Amount ({ccy})</label>
+              <input
+                value={minAmountInput}
+                onChange={(e) => setMinAmountInput(e.target.value)}
+                placeholder="e.g. 50k"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Max Amount ({ccy})</label>
+              <input
+                value={maxAmountInput}
+                onChange={(e) => setMaxAmountInput(e.target.value)}
+                placeholder="e.g. 1jt"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">From Date</label>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Sort By</label>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortByMode)}
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              >
+                <option value="date_desc">Newest first</option>
+                <option value="date_asc">Oldest first</option>
+                <option value="amount_desc">Highest amount</option>
+                <option value="amount_asc">Lowest amount</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">To Date</label>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Active Filter Chips */}
+      {activeFilterCount > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {effectiveAccountId && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+              <span>Account: {activeAccountObj ? activeAccountObj.name : effectiveAccountId.slice(0, 8)}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setLocalAccountId('');
+                  onChangeAccountFilter?.('');
+                }}
+                aria-label="Clear account filter"
+                className="p-0.5 rounded-full hover:bg-emerald-200/70 dark:hover:bg-emerald-900 cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+          {categoryId && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-xs font-semibold text-sky-800 dark:text-sky-300">
+              <span>Category: {activeCategoryObj ? activeCategoryObj.name : categoryId.slice(0, 8)}</span>
+              <button type="button" onClick={() => setCategoryId('')} className="p-0.5 rounded-full hover:bg-sky-200/70 cursor-pointer">
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+          {budgetStatus !== 'all' && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-300">
+              <span>Budget: {budgetStatus}</span>
+              <button type="button" onClick={() => setBudgetStatus('all')} className="p-0.5 rounded-full hover:bg-amber-200/70 cursor-pointer">
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+          {sourceFilter && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <span>Source: {sourceFilter}</span>
+              <button type="button" onClick={() => setSourceFilter('')} className="p-0.5 rounded-full hover:bg-slate-200 cursor-pointer">
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+          {(filters.minAmountMinor > 0 || filters.maxAmountMinor > 0) && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+              <span>
+                Amount: {filters.minAmountMinor > 0 ? formatMinor(filters.minAmountMinor, ccy, true) : '0'} to{' '}
+                {filters.maxAmountMinor > 0 ? formatMinor(filters.maxAmountMinor, ccy, true) : 'any'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMinAmountInput('');
+                  setMaxAmountInput('');
+                }}
+                className="p-0.5 rounded-full hover:bg-slate-200 cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+          {(dateFrom || dateTo) && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+              <span>Dates: {dateFrom || '...'} to {dateTo || '...'}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFrom('');
+                  setDateTo('');
+                }}
+                className="p-0.5 rounded-full hover:bg-slate-200 cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Filtered Summary Strip */}
+      {(activeFilterCount > 0 || groupBy !== 'none' || actionFilter || query) && (
+        <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs tabular-nums">
+          <span className="font-semibold text-slate-600 dark:text-slate-300">
+            {filteredEntries.length} matching {filteredEntries.length === 1 ? 'entry' : 'entries'}
+            {groupBy !== 'none' ? ` across ${groups.length} groups` : ''}
+          </span>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="text-rose-600 dark:text-rose-400 font-semibold">Spend: {formatMinor(totals.spend, ccy)}</span>
+            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Income: {formatMinor(totals.income, ccy)}</span>
+          </div>
         </div>
       )}
 
@@ -175,194 +742,91 @@ export function ActivityPage({
         </div>
       )}
 
-      {/* Entries List */}
-      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-        {entries.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-            No matching entries for {month}.
-          </div>
-        ) : (
-          entries.map((entry) => {
-            const expanded = expandedId === entry.id;
-            const isEditing = editId === entry.id;
-            const amt = entry.lines
-              .filter((l) => l.base_amount_minor > 0)
-              .reduce((s, l) => s + l.base_amount_minor, 0);
-            const isIncome = entry.ux_action === 'income';
-            const isSpend = entry.ux_action === 'spend';
-            const debitAcct = entry.lines.find((l) => l.amount_minor > 0)?.account_name;
-            const creditAcct = entry.lines.find((l) => l.amount_minor < 0)?.account_name;
+      {/* Entries List (Flat or Grouped) */}
+      {filteredEntries.length === 0 ? (
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          No matching entries for {month}.
+        </div>
+      ) : groupBy === 'none' ? (
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+          {filteredEntries.map(renderEntryRow)}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {groups.map((grp) => {
+            const collapsed = Boolean(collapsedGroups[grp.key]);
+            const hasBudget = Boolean(grp.budgetMinor && grp.budgetMinor > 0);
+            const pct = grp.budgetPct ?? 0;
+            const barWidth = Math.min(100, Math.max(0, pct));
+            const overBudget = hasBudget && grp.spendMinor > (grp.budgetMinor || 0);
+            const nearBudget = hasBudget && !overBudget && pct >= 80;
+            const barColor = overBudget ? 'bg-rose-500' : nearBudget ? 'bg-amber-500' : 'bg-emerald-500';
+            const remMinor = (grp.budgetMinor || 0) - grp.spendMinor;
 
             return (
-              <div key={entry.id} className="p-4">
+              <div
+                key={grp.key}
+                className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden"
+              >
                 <button
                   type="button"
-                  onClick={() => setExpandedId(expanded ? null : entry.id)}
-                  className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+                  onClick={() => setCollapsedGroups((prev) => ({ ...prev, [grp.key]: !collapsed }))}
+                  className="w-full px-5 py-3.5 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition cursor-pointer space-y-2"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                        isIncome
-                          ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'
-                          : isSpend
-                            ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                      }`}
-                    >
-                      {isIncome ? (
-                        <ArrowDownLeft className="w-4 h-4" />
-                      ) : isSpend ? (
-                        <ArrowUpRight className="w-4 h-4" />
-                      ) : (
-                        <ArrowLeftRight className="w-4 h-4" />
-                      )}
-                    </div>
+                  <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                          {entry.merchant || entry.description}
-                        </span>
-                        <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
-                          {entry.ux_action}
+                        <span className="text-sm font-bold text-slate-900 dark:text-white truncate">{grp.label}</span>
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                          {grp.entries.length}
                         </span>
                       </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                        {entry.tx_date}
-                        {creditAcct && debitAcct ? ` · ${creditAcct} -> ${debitAcct}` : ''}
-                        {entry.paid_by_name ? ` · Paid by ${entry.paid_by_name}` : ''}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span
-                      className={`text-sm font-bold tabular-nums ${
-                        isIncome
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : isSpend
-                            ? 'text-slate-900 dark:text-white'
-                            : 'text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
-                      {isIncome ? '+' : isSpend ? '-' : ''}
-                      {formatMinor(amt, ccy)}
-                    </span>
-                    {expanded ? (
-                      <ChevronUp className="w-4 h-4 text-slate-400" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4 text-slate-400" />
-                    )}
-                  </div>
-                </button>
-
-                {expanded && (
-                  <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                        Account Flow (Source: {entry.source})
-                      </div>
-                      {ledger.role !== 'viewer' && !isEditing && (
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => startEdit(entry)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                          >
-                            <Pencil className="w-3 h-3" />
-                            <span>Edit</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === entry.id}
-                            onClick={() => handleDeleteEntry(entry)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            <span>Delete</span>
-                          </button>
-                        </div>
+                      {grp.sublabel && (
+                        <div className="text-[11px] text-slate-400 mt-0.5">{grp.sublabel}</div>
                       )}
                     </div>
-
-                    {isEditing && (
-                      <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/80 p-3 space-y-2 text-xs">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <input
-                            type="date"
-                            value={editDate}
-                            onChange={(e) => setEditDate(e.target.value)}
-                            className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
-                          />
-                          <input
-                            value={editMerchant}
-                            onChange={(e) => setEditMerchant(e.target.value)}
-                            placeholder="Merchant"
-                            className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
-                          />
-                          <input
-                            value={editDesc}
-                            onChange={(e) => setEditDesc(e.target.value)}
-                            placeholder="Description"
-                            className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 sm:col-span-2"
-                          />
-                          {canEditLines(entry) && (
-                            <input
-                              inputMode="decimal"
-                              value={editAmount}
-                              onChange={(e) => setEditAmount(e.target.value)}
-                              placeholder={`Amount (${ccy})`}
-                              className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums sm:col-span-2"
-                            />
-                          )}
+                    <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                      <div className="text-right">
+                        <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          {formatMinor(grp.totalMinor, ccy)}
                         </div>
-                        <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setEditId(null)}
-                            className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-semibold cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === entry.id}
-                            onClick={() => handleSaveEntry(entry)}
-                            className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer"
-                          >
-                            {busyId === entry.id ? 'Saving...' : 'Save'}
-                          </button>
-                        </div>
+                        {hasBudget && (
+                          <div className={`text-[11px] font-semibold ${overBudget ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'}`}>
+                            {overBudget
+                              ? `Over by ${formatMinor(Math.abs(remMinor), ccy)}`
+                              : `${formatMinor(remMinor, ccy)} left of ${formatMinor(grp.budgetMinor || 0, ccy)}`}
+                          </div>
+                        )}
                       </div>
-                    )}
-
-                    <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 space-y-1.5 text-xs">
-                      {entry.lines.map((line) => (
-                        <div key={line.id} className="flex items-center justify-between gap-2 tabular-nums">
-                          <div>
-                            <span className="font-medium text-slate-800 dark:text-slate-200">{line.account_name}</span>
-                            <span className="ml-1.5 text-[10px] uppercase text-slate-400">{line.account_type}</span>
-                          </div>
-                          <div className={line.amount_minor >= 0 ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'}>
-                            {line.amount_minor >= 0 ? '+ ' : '- '}
-                            {formatMinor(Math.abs(line.amount_minor), line.currency)}
-                            {line.currency !== ccy && (
-                              <span className="text-slate-400 font-normal ml-1">
-                                ({formatMinor(Math.abs(line.base_amount_minor), ccy)})
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      ))}
+                      {collapsed ? (
+                        <ChevronDown className="w-4 h-4 text-slate-400" />
+                      ) : (
+                        <ChevronUp className="w-4 h-4 text-slate-400" />
+                      )}
                     </div>
+                  </div>
+                  {hasBudget && (
+                    <div className="space-y-1">
+                      <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${barWidth}%` }} />
+                      </div>
+                      <div className="flex justify-between text-[10px] text-slate-400 tabular-nums">
+                        <span>{pct}% of monthly budget</span>
+                        <span>Cap: {formatMinor(grp.budgetMinor || 0, ccy)}</span>
+                      </div>
+                    </div>
+                  )}
+                </button>
+                {!collapsed && (
+                  <div className="border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                    {grp.entries.map(renderEntryRow)}
                   </div>
                 )}
               </div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
     </div>
   );
 }
-

@@ -737,7 +737,7 @@ func (s *Server) handleListEntries(w http.ResponseWriter, r *http.Request) {
 		}
 		acctFilter = &parsed
 	}
-	entries, err := s.ledgerSvc.ListJournalEntries(r.Context(), lid, q.Get("month"), q.Get("action"), q.Get("q"), acctFilter, 100)
+	entries, err := s.ledgerSvc.ListJournalEntries(r.Context(), lid, q.Get("month"), q.Get("action"), q.Get("q"), acctFilter, 500)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
