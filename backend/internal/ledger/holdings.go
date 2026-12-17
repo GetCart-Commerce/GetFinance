@@ -320,5 +320,6 @@ func (s *Service) ArchiveAccount(ctx context.Context, ledgerID, accountID uuid.U
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
+	_, _ = s.pool.Exec(ctx, `UPDATE goals SET linked_account_ids = array_remove(linked_account_ids, $1) WHERE ledger_id = $2`, accountID, ledgerID)
 	return nil
 }

@@ -285,11 +285,16 @@ func (s *Service) GetGoalsOverview(ctx context.Context, ledgerID uuid.UUID) (Goa
 			formatted := targetDate.Format("2006-01-02")
 			g.TargetDate = &formatted
 		}
+		activeLinked := make([]uuid.UUID, 0, len(g.LinkedAccountIDs))
 		linkedSet := make(map[uuid.UUID]bool, len(g.LinkedAccountIDs))
 		for _, aid := range g.LinkedAccountIDs {
-			linkedSet[aid] = true
-			g.FundedMinor += balByID[aid]
+			if bal, ok := balByID[aid]; ok {
+				activeLinked = append(activeLinked, aid)
+				linkedSet[aid] = true
+				g.FundedMinor += bal
+			}
 		}
+		g.LinkedAccountIDs = activeLinked
 		tagged := taggedByGoal[g.ID]
 		for _, te := range tagged {
 			touchesLinked := false
@@ -315,7 +320,7 @@ func (s *Service) GetGoalsOverview(ctx context.Context, ledgerID uuid.UUID) (Goa
 			LEFT JOIN journal_lines jl ON jl.entry_id = je.id
 			WHERE je.ledger_id = $1
 			  AND (je.goal_id = $2 OR jl.account_id = ANY($3))
-		`, ledgerID, g.ID, g.LinkedAccountIDs).Scan(&txCount)
+		`, ledgerID, g.ID, activeLinked).Scan(&txCount)
 		g.TaggedEntriesCount = txCount
 		if g.TargetMinor > g.FundedMinor {
 			g.RemainingMinor = g.TargetMinor - g.FundedMinor
