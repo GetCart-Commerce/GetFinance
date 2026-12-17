@@ -11,11 +11,14 @@ import (
 	"time"
 
 	"github.com/leroymichael/get-finance/backend/internal/advisor"
+	"github.com/leroymichael/get-finance/backend/internal/agent"
 	"github.com/leroymichael/get-finance/backend/internal/ai"
 	"github.com/leroymichael/get-finance/backend/internal/auth"
+	"github.com/leroymichael/get-finance/backend/internal/connectors"
 	"github.com/leroymichael/get-finance/backend/internal/db"
 	"github.com/leroymichael/get-finance/backend/internal/httpapi"
 	"github.com/leroymichael/get-finance/backend/internal/ledger"
+	"github.com/leroymichael/get-finance/backend/internal/scheduler"
 )
 
 func envOr(key, fallback string) string {
@@ -44,17 +47,32 @@ func main() {
 	if err != nil {
 		log.Fatalf("auth service init failed: %v", err)
 	}
+	googleClientID := os.Getenv("GOOGLE_CLIENT_ID")
+	googleClientSecret := os.Getenv("GOOGLE_CLIENT_SECRET")
+
 	ledgerSvc := ledger.NewService(pool)
 	advisorSvc := advisor.NewService(pool, ledgerSvc)
 	aiSvc := ai.NewService(pool, authSvc, ledgerSvc, advisorSvc)
+
+	connReg := connectors.NewDefaultRegistry(connectors.RegistryConfig{
+		GoogleClientID:     googleClientID,
+		GoogleClientSecret: googleClientSecret,
+	})
+	connSvc := connectors.NewService(pool, authSvc, connReg)
+	schedSvc := scheduler.NewService(pool, connSvc)
+	agentSvc := agent.NewService(pool, ledgerSvc, aiSvc, connSvc, schedSvc)
+	schedSvc.SetRunner(agentSvc)
+
+	workerCtx, cancelWorker := context.WithCancel(context.Background())
+	go schedSvc.StartWorker(workerCtx, 30*time.Second)
 
 	srv := httpapi.NewServer(httpapi.Config{
 		AppURL:             envOr("APP_URL", "http://localhost:"+port),
 		StaticDir:          envOr("STATIC_DIR", ""),
 		CookieSecure:       strings.EqualFold(envOr("COOKIE_SECURE", "false"), "true"),
-		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
-		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
-	}, pool, authSvc, ledgerSvc, advisorSvc, aiSvc)
+		GoogleClientID:     googleClientID,
+		GoogleClientSecret: googleClientSecret,
+	}, pool, authSvc, ledgerSvc, advisorSvc, aiSvc, connSvc, agentSvc, schedSvc)
 
 	httpServer := &http.Server{
 		Addr:              ":" + port,
@@ -73,6 +91,7 @@ func main() {
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	<-stop
 
+	cancelWorker()
 	shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = httpServer.Shutdown(shutCtx)

@@ -19,6 +19,8 @@ import { HomePage } from './pages/HomePage';
 const ActivityPage = lazy(() => import('./pages/ActivityPage').then((m) => ({ default: m.ActivityPage })));
 const GoalsPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalsPage })));
 const WalletsPage = lazy(() => import('./pages/WalletsPage').then((m) => ({ default: m.WalletsPage })));
+const AgentPage = lazy(() => import('./pages/AgentPage').then((m) => ({ default: m.AgentPage })));
+const ConnectionsPage = lazy(() => import('./pages/ConnectionsPage').then((m) => ({ default: m.ConnectionsPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const QuickAddSheet = lazy(() => import('./components/QuickAddSheet').then((m) => ({ default: m.QuickAddSheet })));
 const AffordabilitySheet = lazy(() => import('./components/AffordabilitySheet').then((m) => ({ default: m.AffordabilitySheet })));
@@ -36,7 +38,13 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [ledgers, setLedgers] = useState<Ledger[]>([]);
   const [activeLedgerId, setActiveLedgerId] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<TabKey>('home');
+  const [activeTab, setActiveTab] = useState<TabKey>(() => {
+    const t = new URLSearchParams(window.location.search).get('tab');
+    if (t === 'connections' || t === 'agent' || t === 'settings' || t === 'activity' || t === 'goals' || t === 'wallets') {
+      return t;
+    }
+    return 'home';
+  });
   const [month, setMonth] = useState<string>(currentMonthISO());
 
   const [summary, setSummary] = useState<LedgerSummary | null>(null);
@@ -156,9 +164,16 @@ export function App() {
     refreshOutboxCount();
   }, [loadSession, refreshOutboxCount]);
 
-  // Auto-accept invite link once authenticated
+  // Auto-accept invite link or show connected toast once authenticated
   useEffect(() => {
-    if (!user || !pendingInvite) return;
+    if (!user) return;
+    const params = new URLSearchParams(window.location.search);
+    const connectedProvider = params.get('connected');
+    if (connectedProvider) {
+      window.history.replaceState({}, '', window.location.pathname);
+      showToast(`Connected ${connectedProvider} successfully.`);
+    }
+    if (!pendingInvite) return;
     const tok = pendingInvite;
     setPendingInvite(null);
     window.history.replaceState({}, '', window.location.pathname);
@@ -449,6 +464,31 @@ export function App() {
           </Suspense>
         )}
 
+        {activeTab === 'agent' && (
+          <Suspense fallback={TabFallback}>
+            <AgentPage
+              activeLedger={activeLedger}
+              onOpenConnections={() => setActiveTab('connections')}
+              onOpenSettings={() => setActiveTab('settings')}
+              onRefreshLedger={() => {
+                loadLedgerData();
+                loadGoals();
+              }}
+              onNotify={showToast}
+            />
+          </Suspense>
+        )}
+
+        {activeTab === 'connections' && (
+          <Suspense fallback={TabFallback}>
+            <ConnectionsPage
+              activeLedger={activeLedger}
+              onOpenAgent={() => setActiveTab('agent')}
+              onNotify={showToast}
+            />
+          </Suspense>
+        )}
+
         {activeTab === 'settings' && (
           <Suspense fallback={TabFallback}>
             <SettingsPage
@@ -457,6 +497,7 @@ export function App() {
               activeLedger={activeLedger}
               onRefreshAll={handleRefreshAll}
               onLogout={handleLogout}
+              onOpenConnections={() => setActiveTab('connections')}
             />
           </Suspense>
         )}

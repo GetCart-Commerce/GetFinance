@@ -257,6 +257,151 @@ export interface APIKeyItem {
   created_at: string;
 }
 
+export interface ConnectorFieldMeta {
+  key: string;
+  label: string;
+  type: 'text' | 'password' | 'email';
+  placeholder?: string;
+  required: boolean;
+  default?: string;
+  help?: string;
+}
+
+export interface ConnectorAuthMethodMeta {
+  auth_type: 'app_password' | 'oauth2' | 'api_key';
+  label: string;
+  description: string;
+  recommended: boolean;
+  available: boolean;
+  unavailable_reason?: string;
+  scopes?: string[];
+  fields?: ConnectorFieldMeta[];
+}
+
+export interface ConnectorProviderMeta {
+  id: string;
+  display_name: string;
+  description: string;
+  status: 'active' | 'coming_soon';
+  auth_type: string;
+  auth_methods?: ConnectorAuthMethodMeta[];
+  capabilities?: string[];
+  tools?: string[];
+}
+
+export interface ConnectionItem {
+  id: string;
+  user_id: string;
+  ledger_id: string;
+  provider: string;
+  auth_type: 'app_password' | 'oauth2' | 'api_key';
+  status: 'connected' | 'expired' | 'error' | 'disconnected';
+  account_label: string;
+  scopes: string[];
+  config: Record<string, unknown>;
+  token_expires_at?: string;
+  last_synced_at?: string;
+  last_error?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentConversation {
+  id: string;
+  ledger_id: string;
+  user_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentToolStep {
+  step: number;
+  name: string;
+  arguments: string;
+  result?: string;
+  error?: string;
+  duration_ms: number;
+}
+
+export interface AgentMessageRecord {
+  id: string;
+  conversation_id: string;
+  role: 'user' | 'assistant' | 'tool';
+  content: string;
+  tool_steps?: AgentToolStep[];
+  created_at: string;
+}
+
+export interface AgentChatResponse {
+  conversation_id: string;
+  reply: string;
+  tool_steps: AgentToolStep[];
+  entries_created: number;
+  entries_staged: number;
+}
+
+export interface StagedEntry {
+  id: string;
+  ledger_id: string;
+  user_id: string;
+  conversation_id?: string;
+  schedule_run_id?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  tx_date: string;
+  ux_action: 'spend' | 'income' | 'move' | 'split' | 'sync' | 'pass_through';
+  amount_minor: number;
+  currency: string;
+  fx_rate_micros: number;
+  from_account_id: string;
+  from_account_name: string;
+  from_account_type: string;
+  to_account_id: string;
+  to_account_name: string;
+  to_account_type: string;
+  merchant: string;
+  description: string;
+  notes?: string;
+  idempotency_key: string;
+  committed_entry_id?: string;
+  created_at: string;
+}
+
+export interface AgentSchedule {
+  id: string;
+  ledger_id: string;
+  created_by_user_id: string;
+  name: string;
+  description: string;
+  cron_expr: string;
+  timezone: string;
+  status: 'active' | 'paused';
+  prompt_template: string;
+  allowed_connection_ids: string[];
+  config: Record<string, unknown>;
+  state: Record<string, unknown>;
+  last_cursor_at?: string;
+  last_run_at?: string;
+  next_run_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentScheduleRun {
+  id: string;
+  schedule_id: string;
+  status: 'running' | 'success' | 'failed';
+  cursor_from?: string;
+  cursor_to?: string;
+  summary: string;
+  tool_calls_count: number;
+  entries_created: number;
+  entries_staged: number;
+  error_message?: string;
+  started_at: string;
+  finished_at?: string;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -265,17 +410,18 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
+  const { timeoutMs = 15_000, ...fetchInit } = init || {};
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15_000);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(path, {
       credentials: 'include',
-      ...init,
-      signal: init?.signal || controller.signal,
+      ...fetchInit,
+      signal: fetchInit.signal || controller.signal,
       headers: {
-        ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-        ...(init?.headers || {}),
+        ...(fetchInit.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+        ...(fetchInit.headers || {}),
       },
     });
     const text = await res.text();
@@ -293,7 +439,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return data as T;
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new ApiError('Request timed out (15s). Check server or Cloudflare DNS connection.', 408);
+      throw new ApiError(`Request timed out (${Math.round(timeoutMs / 1000)}s). Check server connection.`, 408);
     }
     throw err;
   } finally {
@@ -459,4 +605,74 @@ export const api = {
   createAPIKey: (body: { name: string; scopes: string[]; allowed_ledger_ids: string[] }) =>
     request<{ id: string; api_key: string; key_prefix: string }>('/api/v1/api-keys', { method: 'POST', body: JSON.stringify(body) }),
   revokeAPIKey: (keyId: string) => request<{ ok: boolean }>(`/api/v1/api-keys/${keyId}`, { method: 'DELETE' }),
+
+  connectorsCatalog: (ledgerId: string) =>
+    request<{ providers: ConnectorProviderMeta[] }>(`/api/v1/ledgers/${ledgerId}/connectors/catalog`),
+  listConnections: (ledgerId: string) =>
+    request<{ connections: ConnectionItem[] }>(`/api/v1/ledgers/${ledgerId}/connections`),
+  createConnection: (
+    ledgerId: string,
+    body: {
+      provider: string;
+      auth_type: string;
+      account_label?: string;
+      credentials?: Record<string, string>;
+      test_on_save?: boolean;
+    },
+  ) =>
+    request<{ connection?: ConnectionItem; auth_url?: string; provider?: string }>(`/api/v1/ledgers/${ledgerId}/connections`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      timeoutMs: 30_000,
+    }),
+  testConnection: (ledgerId: string, connId: string) =>
+    request<{ connection: ConnectionItem }>(`/api/v1/ledgers/${ledgerId}/connections/${connId}/test`, {
+      method: 'POST',
+      timeoutMs: 30_000,
+    }),
+  deleteConnection: (ledgerId: string, connId: string) =>
+    request<{ deleted: boolean }>(`/api/v1/ledgers/${ledgerId}/connections/${connId}`, { method: 'DELETE' }),
+
+  listAgentConversations: (ledgerId: string) =>
+    request<{ conversations: AgentConversation[] }>(`/api/v1/ledgers/${ledgerId}/agent/conversations`),
+  getAgentConversation: (ledgerId: string, convId: string) =>
+    request<{ conversation: AgentConversation; messages: AgentMessageRecord[] }>(
+      `/api/v1/ledgers/${ledgerId}/agent/conversations/${convId}`,
+    ),
+  deleteAgentConversation: (ledgerId: string, convId: string) =>
+    request<{ deleted: boolean }>(`/api/v1/ledgers/${ledgerId}/agent/conversations/${convId}`, { method: 'DELETE' }),
+  agentChat: (ledgerId: string, body: { conversation_id?: string; message: string; mode?: 'review_queue' | 'auto_post' }) =>
+    request<AgentChatResponse>(`/api/v1/ledgers/${ledgerId}/agent/chat`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      timeoutMs: 95_000,
+    }),
+
+  listStagedEntries: (ledgerId: string, status = 'pending') =>
+    request<{ staged_entries: StagedEntry[] }>(
+      `/api/v1/ledgers/${ledgerId}/agent/staged?status=${encodeURIComponent(status)}`,
+    ),
+  approveStagedEntry: (ledgerId: string, stagedId: string) =>
+    request<{ staged_entry: StagedEntry; entry: JournalEntry }>(
+      `/api/v1/ledgers/${ledgerId}/agent/staged/${stagedId}/approve`,
+      { method: 'POST' },
+    ),
+  approveAllStagedEntries: (ledgerId: string) =>
+    request<{ approved_count: number; entries: JournalEntry[] }>(
+      `/api/v1/ledgers/${ledgerId}/agent/staged/approve-all`,
+      { method: 'POST' },
+    ),
+  rejectStagedEntry: (ledgerId: string, stagedId: string) =>
+    request<{ staged_entry: StagedEntry }>(`/api/v1/ledgers/${ledgerId}/agent/staged/${stagedId}/reject`, {
+      method: 'POST',
+    }),
+
+  listSchedules: (ledgerId: string) =>
+    request<{ schedules: AgentSchedule[] }>(`/api/v1/ledgers/${ledgerId}/schedules`),
+  listScheduleRuns: (ledgerId: string, scheduleId: string) =>
+    request<{ runs: AgentScheduleRun[] }>(`/api/v1/ledgers/${ledgerId}/schedules/${scheduleId}/runs`),
+  stopSchedule: (ledgerId: string, scheduleId: string) =>
+    request<{ schedule: AgentSchedule }>(`/api/v1/ledgers/${ledgerId}/schedules/${scheduleId}/stop`, { method: 'POST' }),
+  deleteSchedule: (ledgerId: string, scheduleId: string) =>
+    request<{ deleted: boolean }>(`/api/v1/ledgers/${ledgerId}/schedules/${scheduleId}`, { method: 'DELETE' }),
 };
