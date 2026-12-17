@@ -29,6 +29,31 @@ export interface Account {
   base_balance_minor: number;
 }
 
+export interface Instrument {
+  code: string;
+  name: string;
+  kind: string;
+  unit_label: string;
+  decimals: number;
+  custom: boolean;
+}
+
+export interface Holding {
+  account_id: string;
+  name: string;
+  code: string;
+  kind: string;
+  unit_label: string;
+  decimals: number;
+  quantity_minor: number;
+  quantity: string;
+  price_micros: number;
+  price_date?: string;
+  price_stale: boolean;
+  book_value_minor: number;
+  market_value_minor: number;
+}
+
 export interface JournalLine {
   id: string;
   account_id: string;
@@ -302,6 +327,16 @@ export const api = {
     request<LedgerSummary>(`/api/v1/ledgers/${ledgerId}/summary?month=${encodeURIComponent(month)}`),
   listAccounts: (ledgerId: string) =>
     request<{ accounts: Account[] }>(`/api/v1/ledgers/${ledgerId}/accounts`),
+  instruments: (ledgerId: string) =>
+    request<{ instruments: Instrument[] }>(`/api/v1/ledgers/${ledgerId}/instruments`),
+  upsertInstrument: (ledgerId: string, body: { code: string; name: string; kind: string; unit_label: string; decimals: number }) =>
+    request<Instrument>(`/api/v1/ledgers/${ledgerId}/instruments`, { method: 'POST', body: JSON.stringify(body) }),
+  holdings: (ledgerId: string) =>
+    request<{ holdings: Holding[] }>(`/api/v1/ledgers/${ledgerId}/holdings`),
+  setPrice: (ledgerId: string, body: { code: string; price_micros: number; date?: string }) =>
+    request<{ revaluation_entries: number }>(`/api/v1/ledgers/${ledgerId}/prices`, { method: 'POST', body: JSON.stringify(body) }),
+  archiveAccount: (ledgerId: string, accountId: string) =>
+    request<unknown>(`/api/v1/ledgers/${ledgerId}/accounts/${accountId}/archive`, { method: 'POST' }),
   createAccount: (ledgerId: string, body: { name: string; account_type: string; subtype: string; currency: string; monthly_budget_minor?: number }) =>
     request<Account>(`/api/v1/ledgers/${ledgerId}/accounts`, { method: 'POST', body: JSON.stringify(body) }),
   listEntries: (ledgerId: string, params?: { month?: string; action?: string; q?: string }) => {

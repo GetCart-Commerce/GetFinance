@@ -13,8 +13,8 @@ import {
   ArrowRightLeft,
   FileText,
 } from 'lucide-react';
-import { api, type Account, type Ledger, type ParsedStatement } from '../lib/api';
-import { formatMinor, parseHumanAmountToMinor, todayISO } from '../lib/format';
+import { api, type Account, type Holding, type Instrument, type Ledger, type ParsedStatement } from '../lib/api';
+import { formatMinor, formatQuantity, parseHumanAmountToMinor, setInstruments as registerInstruments, todayISO } from '../lib/format';
 
 interface WalletsPageProps {
   ledgers: Ledger[];
@@ -35,6 +35,19 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
   const [acctCurrency, setAcctCurrency] = useState('IDR');
   const [acctBudget, setAcctBudget] = useState('');
   const [acctMsg, setAcctMsg] = useState('');
+
+  // Holdings (native-unit assets)
+  const [instruments, setInstrumentList] = useState<Instrument[]>([]);
+  const [holdings, setHoldings] = useState<Holding[]>([]);
+  const [priceEdit, setPriceEdit] = useState<string | null>(null);
+  const [priceInput, setPriceInput] = useState('');
+  const [holdMsg, setHoldMsg] = useState('');
+  const [showCustom, setShowCustom] = useState(false);
+  const [custCode, setCustCode] = useState('');
+  const [custName, setCustName] = useState('');
+  const [custKind, setCustKind] = useState('other');
+  const [custUnit, setCustUnit] = useState('');
+  const [custDecimals, setCustDecimals] = useState('2');
 
   // Family wallet state
   const [familyName, setFamilyName] = useState('');
@@ -75,15 +88,74 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
     api.listImports(activeLedger.id).then((r) => setImportHistory(r.imports || [])).catch(() => {});
   }, [activeLedger.id]);
 
+  const loadHoldings = React.useCallback(() => {
+    api.instruments(activeLedger.id).then((r) => {
+      registerInstruments(r.instruments || []);
+      setInstrumentList(r.instruments || []);
+    }).catch(() => {});
+    api.holdings(activeLedger.id).then((r) => setHoldings(r.holdings || [])).catch(() => {});
+  }, [activeLedger.id]);
+
+  useEffect(() => {
+    loadHoldings();
+  }, [loadHoldings, accounts]);
+
+  const nativeCodes = useMemo(
+    () => new Set(instruments.filter((i) => i.kind !== 'fiat').map((i) => i.code)),
+    [instruments],
+  );
+
+  const handleSetPrice = async (code: string) => {
+    setHoldMsg('');
+    const rp = Number(priceInput.replace(/\./g, '').replace(',', '.'));
+    if (!Number.isFinite(rp) || rp < 0) {
+      setHoldMsg('Enter the price in Rp per 1 unit.');
+      return;
+    }
+    try {
+      await api.setPrice(activeLedger.id, { code, price_micros: Math.round(rp * 1_000_000), date: todayISO() });
+      setPriceEdit(null);
+      setPriceInput('');
+      setHoldMsg(`Price for ${code} updated.`);
+      loadHoldings();
+      onRefreshAll();
+    } catch (err) {
+      setHoldMsg(err instanceof Error ? err.message : 'Failed to update price');
+    }
+  };
+
+  const handleAddCustom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setHoldMsg('');
+    try {
+      await api.upsertInstrument(activeLedger.id, {
+        code: custCode.trim().toUpperCase(),
+        name: custName.trim(),
+        kind: custKind,
+        unit_label: custUnit.trim() || custCode.trim().toUpperCase(),
+        decimals: Number(custDecimals) || 0,
+      });
+      setCustCode('');
+      setCustName('');
+      setCustUnit('');
+      setShowCustom(false);
+      setHoldMsg('Instrument added. Create an account with this currency code to hold it.');
+      loadHoldings();
+    } catch (err) {
+      setHoldMsg(err instanceof Error ? err.message : 'Failed to add instrument');
+    }
+  };
+
   const LIQUID_SUBTYPES = new Set(['checking', 'cash', 'ewallet', 'fx_cash']);
 
   const groupedAccounts = useMemo(() => {
-    const liquid = accounts.filter((a) => a.account_type === 'asset' && LIQUID_SUBTYPES.has(a.subtype));
-    const invest = accounts.filter((a) => a.account_type === 'asset' && !LIQUID_SUBTYPES.has(a.subtype));
+    const isNative = (a: Account) => nativeCodes.has(a.currency);
+    const liquid = accounts.filter((a) => a.account_type === 'asset' && !isNative(a) && LIQUID_SUBTYPES.has(a.subtype));
+    const invest = accounts.filter((a) => a.account_type === 'asset' && !isNative(a) && !LIQUID_SUBTYPES.has(a.subtype));
     const debt = accounts.filter((a) => a.account_type === 'liability');
     const recv = accounts.filter((a) => a.account_type === 'receivable');
     return { liquid, invest, debt, recv };
-  }, [accounts]);
+  }, [accounts, nativeCodes]);
 
   const handleAddAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -309,9 +381,20 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
               onChange={(e) => setAcctCurrency(e.target.value)}
               className="rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
             >
-              <option value="IDR">IDR</option>
-              <option value="USD">USD</option>
-              <option value="SGD">SGD</option>
+              {instruments.length === 0 && <option value="IDR">IDR</option>}
+              {['fiat', 'crypto', 'metal', 'stock_idx', 'stock_foreign', 'fund', 'bond', 'other'].map((k) => {
+                const list = instruments.filter((i) => i.kind === k);
+                if (list.length === 0) return null;
+                return (
+                  <optgroup key={k} label={k.replace('_', ' ')}>
+                    {list.map((i) => (
+                      <option key={i.code} value={i.code}>
+                        {i.code} ({i.unit_label})
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
             </select>
           </div>
           {acctType === 'expense' && (
@@ -338,6 +421,96 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
           {acctMsg && <div className="text-xs text-emerald-600">{acctMsg}</div>}
         </form>
       )}
+
+      {/* Holdings in native units */}
+      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-violet-600" />
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Holdings (real quantity)</h2>
+          </div>
+          {activeLedger.role !== 'viewer' && (
+            <button
+              onClick={() => setShowCustom((v) => !v)}
+              className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 cursor-pointer"
+            >
+              Add custom instrument
+            </button>
+          )}
+        </div>
+        {showCustom && (
+          <form onSubmit={handleAddCustom} className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+            <input required value={custCode} onChange={(e) => setCustCode(e.target.value)} placeholder="Code (e.g. PLTN)" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+            <input required value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="Name" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+            <select value={custKind} onChange={(e) => setCustKind(e.target.value)} className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              {['crypto', 'metal', 'stock_idx', 'stock_foreign', 'fund', 'bond', 'other'].map((k) => (
+                <option key={k} value={k}>{k.replace('_', ' ')}</option>
+              ))}
+            </select>
+            <input value={custUnit} onChange={(e) => setCustUnit(e.target.value)} placeholder="Unit (lot, gr, unit)" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+            <input type="number" min={0} max={8} value={custDecimals} onChange={(e) => setCustDecimals(e.target.value)} placeholder="Decimals" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+            <button type="submit" className="col-span-2 sm:col-span-5 px-4 py-2 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer">Save instrument</button>
+          </form>
+        )}
+        {holdMsg && <div className="text-xs text-emerald-600">{holdMsg}</div>}
+        {holdings.length === 0 ? (
+          <div className="text-xs text-slate-400">No holdings yet. Create an account whose currency is a stock, crypto, metal or foreign currency.</div>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {holdings.map((h) => (
+              <div key={h.account_id} className="py-3 space-y-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900 dark:text-white">{h.name}</div>
+                    <div className="text-[11px] text-slate-400 uppercase">{h.kind.replace('_', ' ')}</div>
+                  </div>
+                  <div className="text-right tabular-nums">
+                    <div className="text-sm font-bold text-slate-900 dark:text-white">
+                      {formatQuantity(h.quantity_minor, h.code, h.unit_label, h.decimals)}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {formatMinor(h.market_value_minor, ccy)}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                  <span>
+                    {h.price_micros > 0
+                      ? `@ ${formatMinor(Math.round(h.price_micros / 10_000), ccy)} per ${h.unit_label}${h.price_date ? ` on ${h.price_date}` : ''}`
+                      : 'No price set (valued at cost)'}
+                    {h.price_stale && h.price_micros > 0 && (
+                      <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">stale</span>
+                    )}
+                  </span>
+                  {activeLedger.role !== 'viewer' && h.code !== ccy && (
+                    priceEdit === h.code ? (
+                      <span className="flex items-center gap-1">
+                        <input
+                          autoFocus
+                          inputMode="decimal"
+                          value={priceInput}
+                          onChange={(e) => setPriceInput(e.target.value)}
+                          placeholder={`Rp per ${h.unit_label}`}
+                          className="w-28 rounded-lg px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                        />
+                        <button onClick={() => handleSetPrice(h.code)} className="px-2 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">Save</button>
+                        <button onClick={() => setPriceEdit(null)} className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">Cancel</button>
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => { setPriceEdit(h.code); setPriceInput(''); }}
+                        className="font-semibold text-emerald-700 dark:text-emerald-400 cursor-pointer"
+                      >
+                        Update price
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Accounts Groups */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

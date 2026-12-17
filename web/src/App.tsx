@@ -9,7 +9,7 @@ import {
   type LedgerSummary,
   type User,
 } from './lib/api';
-import { currentMonthISO } from './lib/format';
+import { currentMonthISO, setInstruments } from './lib/format';
 import { clearOfflineStorage, flushOutbox, listOutbox, loadReadCache, saveReadCache } from './lib/offline';
 import { Layout, type TabKey } from './components/Layout';
 import { AuthPage } from './pages/AuthPage';
@@ -233,6 +233,11 @@ export function App() {
   useEffect(() => {
     loadLedgerData();
   }, [loadLedgerData]);
+
+  useEffect(() => {
+    if (!activeLedger || !navigator.onLine) return;
+    api.instruments(activeLedger.id).then((r) => setInstruments(r.instruments || [])).catch(() => {});
+  }, [activeLedger]);
 
   // Lazily fetch Goals & KPR Stress Test only when user visits the Goals tab
   const loadGoals = useCallback(async () => {

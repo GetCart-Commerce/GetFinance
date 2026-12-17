@@ -535,6 +535,9 @@ func (s *Service) HandleMCP(ctx context.Context, user auth.User, apiKey *auth.AP
 				{"name": "check_affordability", "description": "Run deterministic pre-spend affordability check before buying an item.", "inputSchema": map[string]any{"type": "object", "required": []string{"amount_idr"}, "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "amount_idr": map[string]any{"type": "number"}, "item_name": map[string]any{"type": "string"}}}},
 				{"name": "log_expense", "description": "Record a balanced double-entry spend journal entry.", "inputSchema": map[string]any{"type": "object", "required": []string{"amount_idr", "merchant"}, "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "amount_idr": map[string]any{"type": "number"}, "merchant": map[string]any{"type": "string"}, "category_name": map[string]any{"type": "string"}, "account_name": map[string]any{"type": "string"}, "tx_date": map[string]any{"type": "string"}}}},
 				{"name": "record_entry", "description": "Record any balanced journal entry (spend, income, move, split, sync) using account names.", "inputSchema": map[string]any{"type": "object", "required": []string{"ux_action", "amount_idr", "from_account_name", "to_account_name", "merchant"}, "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "ux_action": map[string]any{"type": "string", "enum": []string{"spend", "income", "move", "split", "sync"}}, "amount_idr": map[string]any{"type": "number"}, "from_account_name": map[string]any{"type": "string"}, "to_account_name": map[string]any{"type": "string"}, "merchant": map[string]any{"type": "string"}, "description": map[string]any{"type": "string"}, "tx_date": map[string]any{"type": "string"}}}},
+				{"name": "list_instruments", "description": "List supported currencies and investment instruments (fiat, crypto, gold in gr, stocks in lots, funds) with unit label and decimals.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}}}},
+				{"name": "get_holdings", "description": "List assets in their real units (e.g. 11 lot BBCA, 0.0020538 BTC, 13 gr gold, USD) with latest Rp price and market value.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}}}},
+				{"name": "update_price", "description": "Set the current Rp price per 1 unit (1 BTC, 1 lot, 1 gr, 1 USD) of an instrument and revalue holdings. Gains and losses are unrealized and never counted as income or expense.", "inputSchema": map[string]any{"type": "object", "required": []string{"code", "price_idr"}, "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "code": map[string]any{"type": "string"}, "price_idr": map[string]any{"type": "number"}, "date": map[string]any{"type": "string"}}}},
 				{"name": "list_goals", "description": "List 4-bucket goals, funding status, parallel investment scenarios, and KPR stress test.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}}}},
 			},
 		}
@@ -754,6 +757,59 @@ func (s *Service) callMCPTool(ctx context.Context, user auth.User, apiKey *auth.
 			Description:   desc,
 			Source:        "mcp",
 		})
+
+	case "list_instruments":
+		var a struct {
+			LedgerID string `json:"ledger_id"`
+		}
+		_ = json.Unmarshal(rawArgs, &a)
+		lid, err := s.resolveMCPLedger(ctx, user.ID, apiKey, a.LedgerID, "read", "viewer")
+		if err != nil {
+			return nil, err
+		}
+		items, err := s.ledgerSvc.ListInstruments(ctx, lid)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"instruments": items}, nil
+
+	case "get_holdings":
+		var a struct {
+			LedgerID string `json:"ledger_id"`
+		}
+		_ = json.Unmarshal(rawArgs, &a)
+		lid, err := s.resolveMCPLedger(ctx, user.ID, apiKey, a.LedgerID, "read", "viewer")
+		if err != nil {
+			return nil, err
+		}
+		items, err := s.ledgerSvc.ListHoldings(ctx, lid)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"holdings": items}, nil
+
+	case "update_price":
+		var a struct {
+			LedgerID string  `json:"ledger_id"`
+			Code     string  `json:"code"`
+			PriceIDR float64 `json:"price_idr"`
+			Date     string  `json:"date"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil || a.Code == "" || a.PriceIDR < 0 {
+			return nil, errors.New("code and a non-negative price_idr are required")
+		}
+		lid, err := s.resolveMCPLedger(ctx, user.ID, apiKey, a.LedgerID, "write", "editor")
+		if err != nil {
+			return nil, err
+		}
+		if err := s.ledgerSvc.SetPrice(ctx, lid, a.Code, int64(math.Round(a.PriceIDR*1_000_000)), a.Date, "mcp"); err != nil {
+			return nil, err
+		}
+		posted, err := s.ledgerSvc.Revalue(ctx, lid, user.ID, a.Date)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"price_set": true, "revaluation_entries": len(posted)}, nil
 
 	case "list_goals":
 		var a struct {

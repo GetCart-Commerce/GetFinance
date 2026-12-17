@@ -107,6 +107,12 @@ func (s *Server) Router() http.Handler {
 
 				lr.Get("/accounts", s.handleListAccounts)
 				lr.Post("/accounts", s.handleCreateAccount)
+				lr.Post("/accounts/{accountID}/archive", s.handleArchiveAccount)
+
+				lr.Get("/instruments", s.handleListInstruments)
+				lr.Post("/instruments", s.handleUpsertInstrument)
+				lr.Get("/holdings", s.handleListHoldings)
+				lr.Post("/prices", s.handleSetPrice)
 
 				lr.Get("/entries", s.handleListEntries)
 				lr.Post("/entries", s.handleRecordAction)
@@ -1147,4 +1153,93 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 
 func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func (s *Server) handleListInstruments(w http.ResponseWriter, r *http.Request) {
+	lid, ok := s.authorizeLedger(w, r, "viewer", "read")
+	if !ok {
+		return
+	}
+	items, err := s.ledgerSvc.ListInstruments(r.Context(), lid)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"instruments": items})
+}
+
+func (s *Server) handleUpsertInstrument(w http.ResponseWriter, r *http.Request) {
+	lid, ok := s.authorizeLedger(w, r, "editor", "write")
+	if !ok {
+		return
+	}
+	var in ledger.Instrument
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	saved, err := s.ledgerSvc.UpsertInstrument(r.Context(), lid, in)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, saved)
+}
+
+func (s *Server) handleListHoldings(w http.ResponseWriter, r *http.Request) {
+	lid, ok := s.authorizeLedger(w, r, "viewer", "read")
+	if !ok {
+		return
+	}
+	items, err := s.ledgerSvc.ListHoldings(r.Context(), lid)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"holdings": items})
+}
+
+// handleSetPrice stores a manual Rp price per display unit and revalues the holdings.
+func (s *Server) handleSetPrice(w http.ResponseWriter, r *http.Request) {
+	lid, ok := s.authorizeLedger(w, r, "editor", "write")
+	if !ok {
+		return
+	}
+	var in struct {
+		Code        string `json:"code"`
+		PriceMicros int64  `json:"price_micros"`
+		Date        string `json:"date"`
+		Source      string `json:"source"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	if err := s.ledgerSvc.SetPrice(r.Context(), lid, in.Code, in.PriceMicros, in.Date, in.Source); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	posted, err := s.ledgerSvc.Revalue(r.Context(), lid, currentUser(r).ID, in.Date)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"revaluation_entries": len(posted)})
+}
+
+func (s *Server) handleArchiveAccount(w http.ResponseWriter, r *http.Request) {
+	lid, ok := s.authorizeLedger(w, r, "editor", "write")
+	if !ok {
+		return
+	}
+	aid, err := uuid.Parse(chi.URLParam(r, "accountID"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid account id")
+		return
+	}
+	if err := s.ledgerSvc.ArchiveAccount(r.Context(), lid, aid); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"archived": true})
 }

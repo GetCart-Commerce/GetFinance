@@ -1,0 +1,188 @@
+package httpapi_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/leroymichael/get-finance/backend/internal/ledger"
+)
+
+func TestHoldingsInstrumentsAndRevalue(t *testing.T) {
+	env := setupTestServer(t)
+	base := env.ts.URL
+	c := newClient(t)
+	resp, raw := doJSON(t, c, "POST", base+"/api/v1/auth/register", map[string]string{
+		"email": "holder@example.com", "name": "Holder", "password": "strongpassword123",
+	}, nil)
+	if resp.StatusCode != 201 {
+		t.Fatalf("register failed (%d): %s", resp.StatusCode, raw)
+	}
+	var reg struct {
+		Ledgers []ledger.Ledger `json:"ledgers"`
+	}
+	_ = json.Unmarshal(raw, &reg)
+	lid := reg.Ledgers[0].ID
+	api := fmt.Sprintf("%s/api/v1/ledgers/%s", base, lid)
+	today := time.Now().Format("2006-01-02")
+
+	listAccts := func() []ledger.Account {
+		_, raw := doJSON(t, c, "GET", api+"/accounts", nil, nil)
+		var r struct {
+			Accounts []ledger.Account `json:"accounts"`
+		}
+		_ = json.Unmarshal(raw, &r)
+		return r.Accounts
+	}
+	holdings := func() []ledger.Holding {
+		_, raw := doJSON(t, c, "GET", api+"/holdings", nil, nil)
+		var r struct {
+			Holdings []ledger.Holding `json:"holdings"`
+		}
+		_ = json.Unmarshal(raw, &r)
+		return r.Holdings
+	}
+	netWorth := func() int64 {
+		_, raw := doJSON(t, c, "GET", api+"/summary", nil, nil)
+		var s struct {
+			NetWorth int64 `json:"net_worth_minor"`
+			Expense  int64 `json:"monthly_expense_minor"`
+			Income   int64 `json:"monthly_income_minor"`
+		}
+		_ = json.Unmarshal(raw, &s)
+		return s.NetWorth
+	}
+
+	// Catalog contains lots, gr and BTC with 8 decimals
+	_, raw = doJSON(t, c, "GET", api+"/instruments", nil, nil)
+	var cat struct {
+		Instruments []ledger.Instrument `json:"instruments"`
+	}
+	_ = json.Unmarshal(raw, &cat)
+	find := func(code string) *ledger.Instrument {
+		for i := range cat.Instruments {
+			if cat.Instruments[i].Code == code {
+				return &cat.Instruments[i]
+			}
+		}
+		return nil
+	}
+	if i := find("BBCA"); i == nil || i.UnitLabel != "lot" || i.Decimals != 0 {
+		t.Fatalf("BBCA should be lot with 0 decimals: %+v", i)
+	}
+	if i := find("BTC"); i == nil || i.Decimals != 8 {
+		t.Fatalf("BTC should have 8 decimals: %+v", i)
+	}
+	if i := find("GOLD"); i == nil || i.UnitLabel != "gr" {
+		t.Fatalf("GOLD should be gr: %+v", i)
+	}
+
+	// Custom instrument validation
+	resp, _ = doJSON(t, c, "POST", api+"/instruments", map[string]any{"code": "bad code", "kind": "crypto", "decimals": 8}, nil)
+	if resp.StatusCode != 400 {
+		t.Fatalf("invalid instrument code must be rejected, got %d", resp.StatusCode)
+	}
+	resp, _ = doJSON(t, c, "POST", api+"/instruments", map[string]any{"code": "ORI024", "name": "ORI024 bond", "kind": "bond", "unit_label": "Rp", "decimals": 2}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("custom instrument should save, got %d", resp.StatusCode)
+	}
+
+	// Create holding accounts
+	mk := func(name, sub, cur string) {
+		resp, raw := doJSON(t, c, "POST", api+"/accounts", map[string]any{"name": name, "account_type": "asset", "subtype": sub, "currency": cur}, nil)
+		if resp.StatusCode != 201 {
+			t.Fatalf("create %s failed (%d): %s", name, resp.StatusCode, raw)
+		}
+	}
+	mk("BBCA", "stocks", "BBCA")
+	mk("Bitcoin", "crypto", "BTC")
+	accts := listAccts()
+	bbca, btc := findAcctID(accts, "BBCA"), findAcctID(accts, "Bitcoin")
+	checking := findAcctID(accts, "Bank Checking")
+	opening := findAcctID(accts, "Opening Balance / Valuation")
+	if opening.String() == "00000000-0000-0000-0000-000000000000" {
+		t.Skip("no opening balance account in starter set")
+	}
+	// Fund checking with Rp 10,000,000 then buy 11 lot BBCA for Rp 6,270,000 and 0.0020538 BTC for Rp 1,624,497.93
+	resp, raw = doJSON(t, c, "POST", api+"/entries", map[string]any{"tx_date": today, "ux_action": "sync", "amount_minor": 1000000000, "currency": "IDR", "from_account_id": opening, "to_account_id": checking, "merchant": "Opening"}, nil)
+	if resp.StatusCode != 201 {
+		t.Fatalf("opening failed: %s", raw)
+	}
+	before := netWorth()
+	buy := func(key string, to any, cur string, qty int64, rpMinor int64, label string) {
+		resp, raw := doJSON(t, c, "POST", api+"/entries", map[string]any{
+			"tx_date": today, "ux_action": "move", "merchant": label, "idempotency_key": key,
+			"lines": []map[string]any{
+				{"account_id": to, "amount_minor": qty, "currency": cur, "fx_rate_micros": 1000000, "base_amount_minor": rpMinor},
+				{"account_id": checking, "amount_minor": -rpMinor, "currency": "IDR", "fx_rate_micros": 1000000, "base_amount_minor": -rpMinor},
+			},
+		}, nil)
+		if resp.StatusCode != 201 {
+			t.Fatalf("buy %s failed (%d): %s", label, resp.StatusCode, raw)
+		}
+	}
+	buy("h-bbca", bbca, "BBCA", 11, 627000000, "Buy BBCA")
+	buy("h-btc", btc, "BTC", 205380, 162449793, "Buy BTC")
+	buy("h-btc", btc, "BTC", 205380, 162449793, "Buy BTC") // idempotent retry
+	if nw := netWorth(); nw != before {
+		t.Fatalf("buying assets at cost must not change net worth: before %d after %d", before, nw)
+	}
+	hs := holdings()
+	seen := map[string]bool{}
+	for _, h := range hs {
+		seen[h.Code] = true
+	}
+	if !seen["BBCA"] || !seen["BTC"] {
+		t.Fatalf("expected BBCA and BTC holdings, got %+v", hs)
+	}
+	for _, h := range hs {
+		switch h.Code {
+		case "BBCA":
+			if h.Quantity != "11" || h.UnitLabel != "lot" || h.BookValueMinor != 627000000 {
+				t.Fatalf("bad BBCA holding: %+v", h)
+			}
+		case "BTC":
+			if h.Quantity != "0.00205380" || h.BookValueMinor != 162449793 {
+				t.Fatalf("bad BTC holding (idempotency or decimals): %+v", h)
+			}
+		}
+	}
+
+	// Price up: BBCA Rp 600,000 per lot => 11 lot = Rp 6,600,000 (+330,000 unrealized)
+	resp, raw = doJSON(t, c, "POST", api+"/prices", map[string]any{"code": "BBCA", "price_micros": 600000000000, "date": today}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("set price failed (%d): %s", resp.StatusCode, raw)
+	}
+	if nw := netWorth(); nw != before+33000000 {
+		t.Fatalf("net worth should rise by 33,000,000 minor, got delta %d", nw-before)
+	}
+	// Price down: Rp 500,000 => 5,500,000 (-1,100,000 from cost)
+	doJSON(t, c, "POST", api+"/prices", map[string]any{"code": "BBCA", "price_micros": 500000000000, "date": today}, nil)
+	if nw := netWorth(); nw != before+(550000000-627000000) {
+		t.Fatalf("net worth should reflect the lower price, delta %d", nw-before)
+	}
+	// Re-posting the same price is a no-op
+	nw1 := netWorth()
+	doJSON(t, c, "POST", api+"/prices", map[string]any{"code": "BBCA", "price_micros": 500000000000, "date": today}, nil)
+	if nw2 := netWorth(); nw2 != nw1 {
+		t.Fatalf("same price must not change net worth again")
+	}
+
+	// Revaluation must never appear in income or expense
+	_, raw = doJSON(t, c, "GET", api+"/summary", nil, nil)
+	var s struct {
+		Expense int64 `json:"monthly_expense_minor"`
+		Income  int64 `json:"monthly_income_minor"`
+	}
+	_ = json.Unmarshal(raw, &s)
+	if s.Expense != 0 || s.Income != 0 {
+		t.Fatalf("unrealized gain/loss leaked into P&L: income %d expense %d", s.Income, s.Expense)
+	}
+
+	// Archive refuses non-zero balance
+	resp, _ = doJSON(t, c, "POST", fmt.Sprintf("%s/accounts/%s/archive", api, bbca), nil, nil)
+	if resp.StatusCode != 400 {
+		t.Fatalf("archiving a funded account must fail, got %d", resp.StatusCode)
+	}
+}
