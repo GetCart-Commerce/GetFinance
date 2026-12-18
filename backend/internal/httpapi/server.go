@@ -19,10 +19,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/leroymichael/get-finance/backend/internal/advisor"
+	"github.com/leroymichael/get-finance/backend/internal/agent"
 	"github.com/leroymichael/get-finance/backend/internal/ai"
 	"github.com/leroymichael/get-finance/backend/internal/auth"
+	"github.com/leroymichael/get-finance/backend/internal/connectors"
 	"github.com/leroymichael/get-finance/backend/internal/importer"
 	"github.com/leroymichael/get-finance/backend/internal/ledger"
+	"github.com/leroymichael/get-finance/backend/internal/scheduler"
 )
 
 type ctxKey string
@@ -47,11 +50,24 @@ type Server struct {
 	ledgerSvc   *ledger.Service
 	advisorSvc  *advisor.Service
 	aiSvc       *ai.Service
+	connSvc     *connectors.Service
+	agentSvc    *agent.Service
+	schedSvc    *scheduler.Service
 	authLimiter *auth.RateLimiter
 	apiLimiter  *auth.RateLimiter
 }
 
-func NewServer(cfg Config, pool *pgxpool.Pool, authSvc *auth.Service, ledgerSvc *ledger.Service, advisorSvc *advisor.Service, aiSvc *ai.Service) *Server {
+func NewServer(
+	cfg Config,
+	pool *pgxpool.Pool,
+	authSvc *auth.Service,
+	ledgerSvc *ledger.Service,
+	advisorSvc *advisor.Service,
+	aiSvc *ai.Service,
+	connSvc *connectors.Service,
+	agentSvc *agent.Service,
+	schedSvc *scheduler.Service,
+) *Server {
 	return &Server{
 		cfg:         cfg,
 		pool:        pool,
@@ -59,6 +75,9 @@ func NewServer(cfg Config, pool *pgxpool.Pool, authSvc *auth.Service, ledgerSvc 
 		ledgerSvc:   ledgerSvc,
 		advisorSvc:  advisorSvc,
 		aiSvc:       aiSvc,
+		connSvc:     connSvc,
+		agentSvc:    agentSvc,
+		schedSvc:    schedSvc,
 		authLimiter: auth.NewRateLimiter(30, time.Minute),
 		apiLimiter:  auth.NewRateLimiter(300, time.Minute),
 	}
@@ -133,6 +152,29 @@ func (s *Server) Router() http.Handler {
 				lr.Post("/imports/preview", s.handleImportPreview)
 				lr.Post("/imports/commit", s.handleImportCommit)
 				lr.Get("/imports", s.handleImportHistory)
+
+				// Multi-tenant Connectors
+				lr.Get("/connectors/catalog", s.handleConnectorsCatalog)
+				lr.Get("/connections", s.handleListConnections)
+				lr.Post("/connections", s.handleCreateConnection)
+				lr.Post("/connections/{connID}/test", s.handleTestConnection)
+				lr.Delete("/connections/{connID}", s.handleDeleteConnection)
+
+				// In-App AI Agent & Review Queue
+				lr.Get("/agent/conversations", s.handleListAgentConversations)
+				lr.Get("/agent/conversations/{convID}", s.handleGetAgentConversation)
+				lr.Delete("/agent/conversations/{convID}", s.handleDeleteAgentConversation)
+				lr.Post("/agent/chat", s.handleAgentChat)
+				lr.Get("/agent/staged", s.handleListStagedEntries)
+				lr.Post("/agent/staged/{stagedID}/approve", s.handleApproveStagedEntry)
+				lr.Post("/agent/staged/approve-all", s.handleApproveAllStagedEntries)
+				lr.Post("/agent/staged/{stagedID}/reject", s.handleRejectStagedEntry)
+
+				// AI-Only Scheduler (Humans: Read, Stop/Pause, Delete ONLY; NO create/edit endpoints)
+				lr.Get("/schedules", s.handleListSchedules)
+				lr.Get("/schedules/{scheduleID}/runs", s.handleListScheduleRuns)
+				lr.Post("/schedules/{scheduleID}/stop", s.handleStopSchedule)
+				lr.Delete("/schedules/{scheduleID}", s.handleDeleteSchedule)
 			})
 
 			pr.Post("/ai/parse-entry", s.handleParseNaturalEntry)
@@ -140,6 +182,7 @@ func (s *Server) Router() http.Handler {
 			// Session-only administrative endpoints (never callable with scoped API keys)
 			pr.Group(func(sr chi.Router) {
 				sr.Use(s.requireSessionOnly)
+				sr.Get("/connectors/oauth/{provider}/callback", s.handleConnectorOAuthCallback)
 				sr.Post("/ledgers/family", s.handleCreateFamilyWallet)
 				sr.Post("/ledgers/invites/accept", s.handleAcceptInvite)
 
@@ -219,12 +262,20 @@ func (s *Server) csrfCheck(next http.Handler) http.Handler {
 		if source == "" {
 			source = r.Header.Get("Referer")
 		}
-		if source != "" && s.cfg.AppURL != "" {
-			allowed, err1 := url.Parse(s.cfg.AppURL)
+		if source != "" {
 			got, err2 := url.Parse(source)
-			if err1 == nil && err2 == nil && allowed.Host != "" && !strings.EqualFold(allowed.Host, got.Host) {
-				writeError(w, http.StatusForbidden, "invalid origin")
-				return
+			if err2 == nil && got.Host != "" {
+				sameHost := r.Host != "" && strings.EqualFold(r.Host, got.Host)
+				matchesAppURL := false
+				if s.cfg.AppURL != "" {
+					if allowed, err1 := url.Parse(s.cfg.AppURL); err1 == nil && allowed.Host != "" {
+						matchesAppURL = strings.EqualFold(allowed.Host, got.Host)
+					}
+				}
+				if !sameHost && !matchesAppURL && (s.cfg.AppURL != "" || r.Host != "") {
+					writeError(w, http.StatusForbidden, "invalid origin")
+					return
+				}
 			}
 		}
 		next.ServeHTTP(w, r)

@@ -16,10 +16,12 @@ import {
   User as UserIcon,
   Download,
   X,
+  Bot,
+  Plug,
 } from 'lucide-react';
 import type { Ledger, User } from '../lib/api';
 
-export type TabKey = 'home' | 'activity' | 'goals' | 'wallets' | 'settings';
+export type TabKey = 'home' | 'activity' | 'goals' | 'wallets' | 'agent' | 'connections' | 'settings';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -217,6 +219,28 @@ export function Layout({
             );
           })}
           <button
+            onClick={() => onSelectTab('agent')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
+              activeTab === 'agent'
+                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Bot className="w-4 h-4" />
+            <span>AI Agent</span>
+          </button>
+          <button
+            onClick={() => onSelectTab('connections')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
+              activeTab === 'connections'
+                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Plug className="w-4 h-4" />
+            <span>Connections</span>
+          </button>
+          <button
             onClick={() => onSelectTab('settings')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
               activeTab === 'settings'
@@ -314,6 +338,28 @@ export function Layout({
                 className="md:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+              <button
+                onClick={() => onSelectTab('agent')}
+                aria-label="AI Agent"
+                className={`md:hidden p-2 rounded-xl transition ${
+                  activeTab === 'agent'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Bot className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => onSelectTab('connections')}
+                aria-label="Connections"
+                className={`md:hidden p-2 rounded-xl transition ${
+                  activeTab === 'connections'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Plug className="w-4 h-4" />
               </button>
               <button
                 onClick={() => onSelectTab('settings')}

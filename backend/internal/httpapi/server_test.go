@@ -17,19 +17,25 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/leroymichael/get-finance/backend/internal/advisor"
+	"github.com/leroymichael/get-finance/backend/internal/agent"
 	"github.com/leroymichael/get-finance/backend/internal/ai"
 	"github.com/leroymichael/get-finance/backend/internal/auth"
+	"github.com/leroymichael/get-finance/backend/internal/connectors"
 	"github.com/leroymichael/get-finance/backend/internal/db"
 	"github.com/leroymichael/get-finance/backend/internal/httpapi"
 	"github.com/leroymichael/get-finance/backend/internal/importer"
 	"github.com/leroymichael/get-finance/backend/internal/ledger"
+	"github.com/leroymichael/get-finance/backend/internal/scheduler"
 )
 
 const testDBURL = "postgres://getfinance:getfinance@localhost:5439/getfinance_test?sslmode=disable"
 
 type testEnv struct {
-	ts    *httptest.Server
-	aiSvc *ai.Service
+	ts       *httptest.Server
+	aiSvc    *ai.Service
+	connSvc  *connectors.Service
+	agentSvc *agent.Service
+	schedSvc *scheduler.Service
 }
 
 func setupTestServer(t *testing.T) *testEnv {
@@ -61,11 +67,16 @@ func setupTestServer(t *testing.T) *testEnv {
 	ledgerSvc := ledger.NewService(pool)
 	advisorSvc := advisor.NewService(pool, ledgerSvc)
 	aiSvc := ai.NewService(pool, authSvc, ledgerSvc, advisorSvc)
+	connReg := connectors.NewDefaultRegistry(connectors.RegistryConfig{})
+	connSvc := connectors.NewService(pool, authSvc, connReg)
+	schedSvc := scheduler.NewService(pool, connSvc)
+	agentSvc := agent.NewService(pool, ledgerSvc, aiSvc, connSvc, schedSvc)
+	schedSvc.SetRunner(agentSvc)
 
-	srv := httpapi.NewServer(httpapi.Config{AppURL: "http://localhost"}, pool, authSvc, ledgerSvc, advisorSvc, aiSvc)
+	srv := httpapi.NewServer(httpapi.Config{AppURL: "http://localhost"}, pool, authSvc, ledgerSvc, advisorSvc, aiSvc, connSvc, agentSvc, schedSvc)
 	ts := httptest.NewServer(srv.Router())
 	t.Cleanup(ts.Close)
-	return &testEnv{ts: ts, aiSvc: aiSvc}
+	return &testEnv{ts: ts, aiSvc: aiSvc, connSvc: connSvc, agentSvc: agentSvc, schedSvc: schedSvc}
 }
 
 func newClient(t *testing.T) *http.Client {

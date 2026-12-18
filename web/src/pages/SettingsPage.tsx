@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Sliders, Sparkles, KeyRound, Trash2, Copy, Check, LogOut, Terminal } from 'lucide-react';
+import { Sliders, Sparkles, KeyRound, Trash2, Copy, Check, LogOut, Terminal, Plug } from 'lucide-react';
 import { api, type AIConfig, type APIKeyItem, type Ledger, type User } from '../lib/api';
 import { parseHumanAmountToMinor } from '../lib/format';
 
@@ -9,9 +9,10 @@ interface SettingsPageProps {
   activeLedger: Ledger;
   onRefreshAll: () => void;
   onLogout: () => void;
+  onOpenConnections?: () => void;
 }
 
-export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogout }: SettingsPageProps) {
+export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogout, onOpenConnections }: SettingsPageProps) {
   // Caps editor
   const [ledgerName, setLedgerName] = useState(activeLedger.name);
   const [weeklyCap, setWeeklyCap] = useState(String(Math.round(activeLedger.weekly_allowance_minor / 100)));
@@ -168,6 +169,28 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
           <span>Sign Out</span>
         </button>
       </div>
+
+      {onOpenConnections && (
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Plug className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">External Connections (Gmail)</h2>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Connect read-only Gmail IMAP App Password or OAuth2 per ledger for the In-App AI Agent.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenConnections}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0 cursor-pointer"
+          >
+            <Plug className="w-3.5 h-3.5" />
+            <span>Manage Connections</span>
+          </button>
+        </div>
+      )}
 
       {/* Ledger Guardrail Caps */}
       <form

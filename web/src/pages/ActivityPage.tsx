@@ -610,6 +610,7 @@ export function ActivityPage({
                 <option value="pdf_import">PDF Statement</option>
                 <option value="mcp">MCP / AI</option>
                 <option value="ai_chat">AI Chat</option>
+                <option value="ai_agent">AI Agent</option>
               </select>
             </div>
 
