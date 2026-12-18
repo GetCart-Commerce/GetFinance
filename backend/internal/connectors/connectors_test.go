@@ -338,6 +338,240 @@ func TestRFC822AndQueryHelpers(t *testing.T) {
 	_ = uuid.Nil
 }
 
+func TestParseRFC822BCACreditCardDashPlainFallback(t *testing.T) {
+	raw := strings.Join([]string{
+		"From: Credit Card BCA <kartukreditbca@bca.co.id>",
+		"Subject: Credit Card Transaction Notification",
+		`Content-Type: multipart/mixed; boundary="outer_mix"`,
+		"",
+		"--outer_mix",
+		`Content-Type: multipart/related; boundary="inner_rel"`,
+		"",
+		"--inner_rel",
+		`Content-Type: multipart/alternative; boundary="inner_alt"`,
+		"",
+		"--inner_alt",
+		"Content-Type: text/plain; charset=utf-8",
+		"Content-Transfer-Encoding: 7bit",
+		"",
+		"-",
+		"--inner_alt",
+		"Content-Type: text/html;charset=utf-8",
+		"Content-Transfer-Encoding: quoted-printable",
+		"",
+		"<html><head><style>.h{color:blue}</style></head><body><!-- MSO comment=20=",
+		"hidden text --><table><tr><td class=3D\"lbl\">Nomor Kartu</td><td>:</td><td>=",
+		"4111 XXXX XXXX 1234</td></tr><tr><td>Merchant&nbsp;</td><td>:</td><td>SA=",
+		"MPLE COFFEE SHOP</td></tr><tr><td>Nominal Transaksi</td><td>:</td><td>Rp&n=",
+		"bsp;125.000</td></tr></table></body></html>",
+		"--inner_alt--",
+		"--inner_rel--",
+		"--outer_mix",
+		"Content-Type: text/plain; charset=utf-8; name=\"note.txt\"",
+		`Content-Disposition: attachment; filename="note.txt"`,
+		"",
+		"ATTACHMENT_IGNORE_ME",
+		"--outer_mix--",
+		"",
+	}, "\r\n")
+
+	parsed, err := connectors.ParseRFC822Email([]byte(raw))
+	if err != nil {
+		t.Fatalf("ParseRFC822Email failed: %v", err)
+	}
+	if parsed.BodyText == "-" {
+		t.Fatalf("expected HTML fallback instead of '-' placeholder")
+	}
+	if !strings.Contains(parsed.BodyText, "SAMPLE COFFEE SHOP") || !strings.Contains(parsed.BodyText, "Rp 125.000") {
+		t.Fatalf("expected merchant and amount in extracted body, got: %q", parsed.BodyText)
+	}
+	if strings.Contains(parsed.BodyText, "hidden text") || strings.Contains(parsed.BodyText, "ATTACHMENT_IGNORE_ME") {
+		t.Fatalf("expected comments and attachments to be excluded, got: %q", parsed.BodyText)
+	}
+	if parsed.Truncated {
+		t.Fatalf("did not expect small receipt body to be marked truncated")
+	}
+}
+
+func TestParseRFC822StubAndMalformedQuotedPrintable(t *testing.T) {
+	// Case A: Short stub text/plain ("Please view in HTML") + rich HTML table
+	stubRaw := strings.Join([]string{
+		"From: Bank Alert <alert@example.com>",
+		"Subject: Transaction Alert",
+		`Content-Type: multipart/alternative; boundary="stub_alt"`,
+		"",
+		"--stub_alt",
+		"Content-Type: text/plain; charset=utf-8",
+		"",
+		"Please view this email in an HTML-compatible client.",
+		"--stub_alt",
+		"Content-Type: text/html; charset=utf-8",
+		"",
+		"<p>Dear Customer, thank you for using your card.</p><table><tr><td>Card Number</td><td>4111 XXXX XXXX 1234</td></tr><tr><td>Merchant</td><td>SYNTHETIC MART</td></tr><tr><td>Transaction Date</td><td>2026-12-17 19:54 WIB</td></tr><tr><td>Total</td><td>Rp 250.000</td></tr></table>",
+		"--stub_alt--",
+		"",
+	}, "\r\n")
+	stubParsed, err := connectors.ParseRFC822Email([]byte(stubRaw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stubParsed.BodyText, "SYNTHETIC MART") || !strings.Contains(stubParsed.BodyText, "Rp 250.000") {
+		t.Fatalf("expected HTML fallback for stub text/plain, got: %q", stubParsed.BodyText)
+	}
+
+	// Case B: Rich text/plain comparable to text/html preserves text/plain
+	richPlainRaw := strings.Join([]string{
+		"From: Store <receipt@example.com>",
+		"Subject: Receipt",
+		`Content-Type: multipart/alternative; boundary="rich_alt"`,
+		"",
+		"--rich_alt",
+		"Content-Type: text/plain; charset=utf-8",
+		"",
+		"Plain merchant: BOOKSTORE ABC, Total: Rp 85.000, Date: 2026-12-17, Ref: 998877, Method: Debit Card, Status: Paid",
+		"--rich_alt",
+		"Content-Type: text/html; charset=utf-8",
+		"",
+		"<div>HTML merchant: BOOKSTORE ABC, Total: Rp 85.000, Date: 2026-12-17, Ref: 998877, Method: Debit Card, Status: Paid</div>",
+		"--rich_alt--",
+		"",
+	}, "\r\n")
+	richParsed, err := connectors.ParseRFC822Email([]byte(richPlainRaw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(richParsed.BodyText, "Plain merchant: BOOKSTORE ABC") {
+		t.Fatalf("expected rich text/plain to be preserved, got: %q", richParsed.BodyText)
+	}
+
+	// Case C: Malformed quoted-printable with unescaped '=' in URL alongside valid '=3D' and soft break
+	qpRaw := strings.Join([]string{
+		"From: Bank <alert@example.com>",
+		"Subject: Alert",
+		"Content-Type: text/html; charset=utf-8",
+		"Content-Transfer-Encoding: quoted-printable",
+		"",
+		"<p class=3D\"box\">Merchant: BAKERY=20XYZ</p><p>Amount: Rp&nbsp;55.0=",
+		"00</p><p>Link: https://example.com/?a=1&b=2</p>",
+		"",
+	}, "\r\n")
+	qpParsed, err := connectors.ParseRFC822Email([]byte(qpRaw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(qpParsed.BodyText, "BAKERY XYZ") || !strings.Contains(qpParsed.BodyText, "Rp 55.000") || !strings.Contains(qpParsed.BodyText, "https://example.com/?a=1&b=2") {
+		t.Fatalf("expected lenient QP decoding to preserve details, got: %q", qpParsed.BodyText)
+	}
+
+	// Case D: Raw HTML sent inside text/plain part
+	htmlInPlainRaw := strings.Join([]string{
+		"From: Bank <alert@example.com>",
+		"Subject: Transfer",
+		"Content-Type: text/plain; charset=utf-8",
+		"",
+		"<html><body><p>Transfer <b>WARUNG SYN</b> Rp 15.000</p></body></html>",
+		"",
+	}, "\r\n")
+	htmlInPlainParsed, err := connectors.ParseRFC822Email([]byte(htmlInPlainRaw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(htmlInPlainParsed.BodyText, "<html>") || !strings.Contains(htmlInPlainParsed.BodyText, "WARUNG SYN") {
+		t.Fatalf("expected HTML tags inside text/plain to be stripped, got: %q", htmlInPlainParsed.BodyText)
+	}
+}
+
+func TestOAuthReadEmailDashPlainFallback(t *testing.T) {
+	pool, authSvc, ledgerSvc := setupConnectorsDB(t)
+	ctx := context.Background()
+
+	user, _, err := authSvc.RegisterUser(ctx, "oauth-cc@example.com", "User", "strongpass123", ledgerSvc.ProvisionPersonalLedger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ledgers, _ := ledgerSvc.ListUserLedgers(ctx, user.ID)
+	lid := ledgers[0].ID
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/gmail/messages/msg-bca-cc-1", func(w http.ResponseWriter, r *http.Request) {
+		htmlDoc := `<html><body><!-- comment --><table><tr><td>Merchant</td><td>:</td><td>SYNTHETIC ROASTERY</td></tr><tr><td>Nominal</td><td>:</td><td>Rp&nbsp;125.000</td></tr></table></body></html>`
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id":           "msg-bca-cc-1",
+			"internalDate": "1765929600000",
+			"payload": map[string]any{
+				"mimeType": "multipart/related",
+				"headers": []map[string]string{
+					{"name": "From", "value": "kartukreditbca@bca.co.id"},
+					{"name": "Subject", "value": "Credit Card Transaction Notification"},
+				},
+				"parts": []map[string]any{
+					{
+						"mimeType": "multipart/alternative",
+						"parts": []map[string]any{
+							{
+								"mimeType": "text/plain",
+								"body":     map[string]string{"data": encodeBase64URLTest("-")},
+							},
+							{
+								"mimeType": "text/html",
+								"body":     map[string]string{"data": encodeBase64URLTest(htmlDoc)},
+							},
+						},
+					},
+					{
+						"mimeType": "text/plain",
+						"headers": []map[string]string{
+							{"name": "Content-Disposition", "value": `attachment; filename="ignored.txt"`},
+						},
+						"body": map[string]string{"data": encodeBase64URLTest("ATTACHMENT_IGNORE_ME")},
+					},
+				},
+			},
+		})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	reg := connectors.NewRegistry()
+	reg.Register(connectors.NewGmailProvider(connectors.GmailConfig{
+		ClientID:     "cid",
+		ClientSecret: "csec",
+		APIBaseURL:   srv.URL + "/gmail",
+		TokenURL:     srv.URL + "/token",
+		PaceInterval: -1,
+	}))
+	svc := connectors.NewService(pool, authSvc, reg)
+
+	_, err = svc.CreateOrUpdateConnection(ctx, user.ID, lid, connectors.CreateConnectionInput{
+		Provider:     "gmail",
+		AuthType:     "oauth2",
+		AccountLabel: "user@gmail.com",
+		Credentials: connectors.Credentials{
+			Email:       "user@gmail.com",
+			AccessToken: "valid-token",
+			ExpiresAt:   time.Now().Add(time.Hour),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res, _, err := svc.ExecuteTool(ctx, user.ID, lid, nil, "gmail_read_email", json.RawMessage(`{"message_id":"msg-bca-cc-1"}`))
+	if err != nil {
+		t.Fatalf("gmail_read_email failed: %v", err)
+	}
+	detail := res.(connectors.EmailDetail)
+	if detail.BodyText == "-" {
+		t.Fatalf("expected OAuth2 reader to fall back to HTML instead of '-'")
+	}
+	if !strings.Contains(detail.BodyText, "SYNTHETIC ROASTERY") || !strings.Contains(detail.BodyText, "Rp 125.000") {
+		t.Fatalf("expected merchant and amount from HTML, got: %q", detail.BodyText)
+	}
+	if strings.Contains(detail.BodyText, "ATTACHMENT_IGNORE_ME") {
+		t.Fatalf("expected attachment part to be skipped, got: %q", detail.BodyText)
+	}
+}
+
 func encodeBase64URLTest(s string) string {
 	// URL-safe base64 without padding, matching Gmail REST API
 	const table = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"

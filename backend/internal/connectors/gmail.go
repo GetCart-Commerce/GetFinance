@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/emersion/go-imap/v2"
@@ -995,13 +996,7 @@ func (g *GmailProvider) oauthReadEmail(ctx context.Context, creds Credentials, m
 	}
 
 	plainBody, htmlBody := extractGmailPayloadText(msgResp.Payload)
-	chosen := strings.TrimSpace(plainBody)
-	if chosen == "" && strings.TrimSpace(htmlBody) != "" {
-		chosen = StripHTML(htmlBody)
-	}
-	if chosen == "" {
-		chosen = html.UnescapeString(msgResp.Snippet)
-	}
+	chosen := chooseEmailBody(plainBody, htmlBody, msgResp.Snippet)
 	bodyText, trunc := TruncateUTF8(chosen, maxBytes)
 	return EmailDetail{
 		MessageID: msgResp.ID,
@@ -1035,26 +1030,37 @@ func (g *GmailProvider) oauthReadEmails(ctx context.Context, creds Credentials, 
 	return res, nil
 }
 
+func payloadHeader(p gmailPayloadPart, name string) string {
+	for _, h := range p.Headers {
+		if strings.EqualFold(h.Name, name) {
+			return h.Value
+		}
+	}
+	return ""
+}
+
 func extractGmailPayloadText(p gmailPayloadPart) (plain string, htmlText string) {
+	if isAttachmentDisposition(payloadHeader(p, "Content-Disposition")) {
+		return "", ""
+	}
 	mt := strings.ToLower(strings.TrimSpace(p.MimeType))
+	if semi := strings.IndexByte(mt, ';'); semi >= 0 {
+		mt = strings.TrimSpace(mt[:semi])
+	}
 	if p.Body.Data != "" {
 		if b, err := decodeBase64URL(p.Body.Data); err == nil {
 			switch mt {
 			case "text/plain":
-				plain = string(b)
+				plain = mergePartText(plain, string(b))
 			case "text/html":
-				htmlText = string(b)
+				htmlText = mergePartText(htmlText, string(b))
 			}
 		}
 	}
 	for _, sub := range p.Parts {
 		sp, sh := extractGmailPayloadText(sub)
-		if plain == "" && sp != "" {
-			plain = sp
-		}
-		if htmlText == "" && sh != "" {
-			htmlText = sh
-		}
+		plain = mergePartText(plain, sp)
+		htmlText = mergePartText(htmlText, sh)
 	}
 	return plain, htmlText
 }
@@ -1087,10 +1093,7 @@ func ParseRFC822Email(raw []byte) (EmailDetail, error) {
 		isoDate = dt.UTC().Format(time.RFC3339)
 	}
 	plain, htmlText := extractMIMEPart(msg.Header.Get("Content-Type"), msg.Header.Get("Content-Transfer-Encoding"), msg.Body)
-	chosen := strings.TrimSpace(plain)
-	if chosen == "" && strings.TrimSpace(htmlText) != "" {
-		chosen = StripHTML(htmlText)
-	}
+	chosen := chooseEmailBody(plain, htmlText, "")
 	bodyText, trunc := TruncateUTF8(chosen, maxEmailBodyBytes)
 	return EmailDetail{
 		Date:      isoDate,
@@ -1109,7 +1112,7 @@ func extractMIMEPart(contentType, transferEncoding string, body io.Reader) (plai
 	mt, params, err := mime.ParseMediaType(contentType)
 	if err != nil {
 		raw, _ := io.ReadAll(io.LimitReader(body, 256*1024))
-		return string(raw), ""
+		return decodeTransfer(raw, transferEncoding), ""
 	}
 	mt = strings.ToLower(mt)
 	if strings.HasPrefix(mt, "multipart/") {
@@ -1119,23 +1122,23 @@ func extractMIMEPart(contentType, transferEncoding string, body io.Reader) (plai
 		}
 		mr := multipart.NewReader(body, boundary)
 		for {
-			part, err := mr.NextPart()
+			part, err := mr.NextRawPart()
 			if err != nil {
 				break
 			}
+			if isAttachmentDisposition(part.Header.Get("Content-Disposition")) {
+				_ = part.Close()
+				continue
+			}
 			sp, sh := extractMIMEPart(part.Header.Get("Content-Type"), part.Header.Get("Content-Transfer-Encoding"), part)
-			part.Close()
-			if plain == "" && sp != "" {
-				plain = sp
-			}
-			if htmlText == "" && sh != "" {
-				htmlText = sh
-			}
+			_ = part.Close()
+			plain = mergePartText(plain, sp)
+			htmlText = mergePartText(htmlText, sh)
 		}
 		return plain, htmlText
 	}
 
-	raw, _ := io.ReadAll(io.LimitReader(body, 512*1024))
+	raw, _ := io.ReadAll(io.LimitReader(body, 1024*1024))
 	decoded := decodeTransfer(raw, transferEncoding)
 	switch mt {
 	case "text/plain":
@@ -1147,11 +1150,113 @@ func extractMIMEPart(contentType, transferEncoding string, body io.Reader) (plai
 	}
 }
 
+func isAttachmentDisposition(cd string) bool {
+	trimmed := strings.TrimSpace(cd)
+	if trimmed == "" {
+		return false
+	}
+	if disp, _, err := mime.ParseMediaType(trimmed); err == nil {
+		return strings.EqualFold(disp, "attachment")
+	}
+	return strings.HasPrefix(strings.ToLower(trimmed), "attachment")
+}
+
+func mergePartText(existing, incoming string) string {
+	exTrim := strings.TrimSpace(existing)
+	inTrim := strings.TrimSpace(incoming)
+	if inTrim == "" {
+		return existing
+	}
+	if exTrim == "" || exTrim == inTrim {
+		return incoming
+	}
+	exAN := countAlphaNum(exTrim)
+	inAN := countAlphaNum(inTrim)
+	if exAN < 10 && inAN >= 10 {
+		return incoming
+	}
+	if inAN < 10 && exAN >= 10 {
+		return existing
+	}
+	return exTrim + "\n" + inTrim
+}
+
+func chooseEmailBody(plain, htmlText, snippet string) string {
+	plainClean := strings.TrimSpace(invisibleTextReplacer.Replace(plain))
+	if plainClean != "" && looksLikeHTML(plainClean) {
+		plainClean = StripHTML(plainClean)
+	}
+	htmlClean := ""
+	if strings.TrimSpace(htmlText) != "" {
+		htmlClean = StripHTML(htmlText)
+	}
+
+	chosen := plainClean
+	if htmlClean != "" {
+		pAN := countAlphaNum(plainClean)
+		hAN := countAlphaNum(htmlClean)
+		preferHTML := plainClean == "" ||
+			(pAN < 10 && hAN > pAN) ||
+			(len(plainClean) < 160 && len(htmlClean) >= len(plainClean)*2 && hAN >= 40) ||
+			(len(plainClean) < 300 && len(htmlClean) >= len(plainClean)*3 && hAN > pAN*2) ||
+			(!containsDigit(plainClean) && containsDigit(htmlClean) && len(htmlClean) > len(plainClean)+40)
+		if preferHTML {
+			chosen = htmlClean
+		}
+	}
+
+	snippetClean := strings.TrimSpace(invisibleTextReplacer.Replace(html.UnescapeString(snippet)))
+	if snippetClean != "" {
+		cAN := countAlphaNum(chosen)
+		sAN := countAlphaNum(snippetClean)
+		if chosen == "" || (cAN < 10 && sAN > cAN) {
+			chosen = snippetClean
+		}
+	}
+	return chosen
+}
+
+func countAlphaNum(s string) int {
+	n := 0
+	for _, r := range s {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			n++
+		}
+	}
+	return n
+}
+
+func containsDigit(s string) bool {
+	for _, r := range s {
+		if unicode.IsDigit(r) {
+			return true
+		}
+	}
+	return false
+}
+
+func looksLikeHTML(s string) bool {
+	lower := strings.ToLower(s)
+	if strings.Contains(lower, "<html") ||
+		strings.Contains(lower, "<!doctype") ||
+		strings.Contains(lower, "<body") ||
+		strings.Contains(lower, "<table") {
+		return true
+	}
+	if strings.Contains(lower, "<div") && strings.Contains(lower, "</div>") {
+		return true
+	}
+	if (strings.Contains(lower, "<p>") || strings.Contains(lower, "<p ")) && strings.Contains(lower, "</p>") {
+		return true
+	}
+	return false
+}
+
 func decodeTransfer(raw []byte, enc string) string {
 	switch strings.ToLower(strings.TrimSpace(enc)) {
 	case "base64":
 		cleaned := strings.Map(func(r rune) rune {
-			if r == '\r' || r == '\n' || r == ' ' {
+			if r == '\r' || r == '\n' || r == ' ' || r == '\t' {
 				return -1
 			}
 			return r
@@ -1159,18 +1264,76 @@ func decodeTransfer(raw []byte, enc string) string {
 		if b, err := base64.StdEncoding.DecodeString(cleaned); err == nil {
 			return string(b)
 		}
+		if b, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(cleaned, "=")); err == nil {
+			return string(b)
+		}
 	case "quoted-printable":
 		if b, err := io.ReadAll(quotedprintable.NewReader(bytes.NewReader(raw))); err == nil {
 			return string(b)
 		}
+		return decodeQuotedPrintableLenient(raw)
 	}
 	return string(raw)
 }
+
+func decodeQuotedPrintableLenient(raw []byte) string {
+	var buf bytes.Buffer
+	buf.Grow(len(raw))
+	for i := 0; i < len(raw); {
+		if raw[i] == '=' {
+			if i+2 < len(raw) && raw[i+1] == '\r' && raw[i+2] == '\n' {
+				i += 3
+				continue
+			}
+			if i+1 < len(raw) && (raw[i+1] == '\n' || raw[i+1] == '\r') {
+				i += 2
+				continue
+			}
+			if i+2 < len(raw) {
+				if hi, ok1 := fromHexDigit(raw[i+1]); ok1 {
+					if lo, ok2 := fromHexDigit(raw[i+2]); ok2 {
+						buf.WriteByte((hi << 4) | lo)
+						i += 3
+						continue
+					}
+				}
+			}
+			buf.WriteByte('=')
+			i++
+			continue
+		}
+		buf.WriteByte(raw[i])
+		i++
+	}
+	return buf.String()
+}
+
+func fromHexDigit(b byte) (byte, bool) {
+	switch {
+	case b >= '0' && b <= '9':
+		return b - '0', true
+	case b >= 'A' && b <= 'F':
+		return b - 'A' + 10, true
+	case b >= 'a' && b <= 'f':
+		return b - 'a' + 10, true
+	default:
+		return 0, false
+	}
+}
+
+var invisibleTextReplacer = strings.NewReplacer(
+	"\u00a0", " ",
+	"\u200b", "",
+	"\u200c", "",
+	"\u200d", "",
+	"\ufeff", "",
+)
 
 var (
 	reStyleBlock  = regexp.MustCompile(`(?is)<style[^>]*>.*?</style>`)
 	reScriptBlock = regexp.MustCompile(`(?is)<script[^>]*>.*?</script>`)
 	reHeadBlock   = regexp.MustCompile(`(?is)<head[^>]*>.*?</head>`)
+	reHTMLComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 	reBreakTag    = regexp.MustCompile(`(?is)<(?:br|p|/p|div|/div|tr|/tr|li|/li|h[1-6]|/h[1-6])\b[^>]*>`)
 	reHTMLTag     = regexp.MustCompile(`(?s)<[^>]+>`)
 	reSpaces      = regexp.MustCompile(`[ \t\r\f\v]+`)
@@ -1182,9 +1345,10 @@ func StripHTML(raw string) string {
 	s := reStyleBlock.ReplaceAllString(raw, " ")
 	s = reScriptBlock.ReplaceAllString(s, " ")
 	s = reHeadBlock.ReplaceAllString(s, " ")
+	s = reHTMLComment.ReplaceAllString(s, " ")
 	s = reBreakTag.ReplaceAllString(s, "\n")
 	s = reHTMLTag.ReplaceAllString(s, " ")
-	s = html.UnescapeString(s)
+	s = invisibleTextReplacer.Replace(html.UnescapeString(s))
 	lines := strings.Split(s, "\n")
 	kept := make([]string, 0, len(lines))
 	for _, line := range lines {
