@@ -22,6 +22,7 @@ import {
   ArrowUp,
   ArrowDown,
   GripVertical,
+  Banknote,
 } from 'lucide-react';
 import { api, type Account, type Holding, type Instrument, type Ledger, type ParsedStatement } from '../lib/api';
 import { formatMinor, formatQuantity, getInstrument, parseHumanAmountToMinor, setInstruments as registerInstruments, todayISO } from '../lib/format';
@@ -257,7 +258,10 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
     const expense = accounts
       .filter((a) => a.account_type === 'expense')
       .sort((a, b) => a.name.localeCompare(b.name));
-    return { liquid, invest, debt, recv, expense };
+    const income = accounts
+      .filter((a) => a.account_type === 'income')
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { liquid, invest, debt, recv, expense, income };
   }, [accounts, nativeCodes]);
 
   // Collapsible Expense Categories & Monthly Budgets editor
@@ -312,6 +316,54 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
     }
   };
 
+  // Collapsible Income Sources editor
+  const [showIncomeSources, setShowIncomeSources] = useState(false);
+  const [incEditId, setIncEditId] = useState<string | null>(null);
+  const [incEditName, setIncEditName] = useState('');
+  const [incBusy, setIncBusy] = useState(false);
+  const [incErr, setIncErr] = useState('');
+
+  const startEditIncome = (a: Account) => {
+    setIncEditId(a.id);
+    setIncEditName(a.name);
+    setIncErr('');
+  };
+
+  const handleSaveIncome = async (a: Account) => {
+    const trimmed = incEditName.trim();
+    if (!trimmed) {
+      setIncErr('Income source name is required.');
+      return;
+    }
+    setIncBusy(true);
+    setIncErr('');
+    try {
+      await api.updateAccount(activeLedger.id, a.id, {
+        name: trimmed,
+      });
+      setIncEditId(null);
+      onRefreshAll();
+    } catch (err) {
+      setIncErr(err instanceof Error ? err.message : 'Failed to update income source');
+    } finally {
+      setIncBusy(false);
+    }
+  };
+
+  const handleArchiveIncome = async (a: Account) => {
+    setIncBusy(true);
+    setIncErr('');
+    try {
+      await api.archiveAccount(activeLedger.id, a.id);
+      if (incEditId === a.id) setIncEditId(null);
+      onRefreshAll();
+    } catch (err) {
+      setIncErr(err instanceof Error ? err.message : 'Failed to archive income source');
+    } finally {
+      setIncBusy(false);
+    }
+  };
+
   const handleAddAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     setAcctMsg('');
@@ -327,6 +379,8 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
       setAcctBudget('');
       setShowAddAccount(false);
       setAcctMsg('Account created.');
+      if (acctType === 'income') setShowIncomeSources(true);
+      if (acctType === 'expense') setShowExpenseBudgets(true);
       onRefreshAll();
     } catch (err) {
       setAcctMsg(err instanceof Error ? err.message : 'Failed to create account');
@@ -1077,6 +1131,126 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                                 className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer disabled:opacity-50"
                               >
                                 {expBusy ? 'Saving...' : 'Save'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 5. Collapsible Income Sources */}
+      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+        <button
+          type="button"
+          onClick={() => setShowIncomeSources((v) => !v)}
+          className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <div className="flex items-center gap-2">
+            <Banknote className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Income Sources ({groupedAccounts.income.length})
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                View, rename, or archive income sources
+              </p>
+            </div>
+          </div>
+          {showIncomeSources ? (
+            <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+          )}
+        </button>
+
+        {showIncomeSources && (
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            {incErr && (
+              <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-2.5 rounded-xl">
+                {incErr}
+              </div>
+            )}
+            {groupedAccounts.income.length === 0 ? (
+              <div className="text-xs text-slate-400">No income sources yet.</div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {groupedAccounts.income.map((src) => {
+                  const isEditingSrc = incEditId === src.id;
+                  const canArchive = src.balance_minor === 0 && src.base_balance_minor === 0;
+                  return (
+                    <div key={src.id} className="py-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => onInspectAccount?.(src.id)}
+                            className="text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline truncate block max-w-full cursor-pointer"
+                            title="View transactions for this income source"
+                          >
+                            {src.name}
+                          </button>
+                          <div className="text-[11px] text-slate-400 uppercase">
+                            {src.currency} &middot; {src.subtype}
+                          </div>
+                        </div>
+                        {activeLedger.role !== 'viewer' && !isEditingSrc && (
+                          <button
+                            type="button"
+                            onClick={() => startEditIncome(src)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer shrink-0"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {isEditingSrc && (
+                        <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/80 p-3 space-y-2.5 text-xs">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                              Income Source Name
+                            </label>
+                            <input
+                              type="text"
+                              value={incEditName}
+                              onChange={(e) => setIncEditName(e.target.value)}
+                              className="w-full rounded-xl px-3 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+                            />
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              disabled={incBusy || !canArchive}
+                              onClick={() => handleArchiveIncome(src)}
+                              title={canArchive ? 'Archive this unused income source' : 'Income sources with existing entries cannot be archived'}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 font-semibold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              <Archive className="w-3 h-3" />
+                              <span>Archive</span>
+                            </button>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setIncEditId(null)}
+                                className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={incBusy}
+                                onClick={() => handleSaveIncome(src)}
+                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                {incBusy ? 'Saving...' : 'Save'}
                               </button>
                             </div>
                           </div>
