@@ -104,6 +104,7 @@ export function HomePage({
         </div>
         <input
           type="month"
+          aria-label="Select month"
           value={month}
           onChange={(e) => onChangeMonth(e.target.value)}
           className="rounded-xl px-3 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 tabular-nums"
@@ -192,7 +193,7 @@ export function HomePage({
           <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
             {formatMinor(summary.net_worth_minor, ccy, true)}
           </div>
-          <div className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.net_worth_minor, ccy)}</div>
+          <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.net_worth_minor, ccy)}</div>
         </div>
 
         <button
@@ -207,7 +208,7 @@ export function HomePage({
           <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
             {formatMinor(summary.liquid_cash_minor, ccy, true)}
           </div>
-          <div className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.liquid_cash_minor, ccy)}</div>
+          <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.liquid_cash_minor, ccy)}</div>
         </button>
 
         <button
@@ -222,7 +223,7 @@ export function HomePage({
           <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
             {formatMinor(summary.investment_assets_minor, ccy, true)}
           </div>
-          <div className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">
+          <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">
             Receivables: {formatMinor(summary.receivables_minor, ccy, true)}
           </div>
         </button>
@@ -235,7 +236,7 @@ export function HomePage({
           <div className={`text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 ${summary.total_liabilities_minor > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
             {formatMinor(summary.total_liabilities_minor, ccy, true)}
           </div>
-          <div className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.total_liabilities_minor, ccy)}</div>
+          <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.total_liabilities_minor, ccy)}</div>
         </div>
       </div>
 
@@ -314,7 +315,7 @@ export function HomePage({
                     <span className={`w-2.5 h-2.5 rounded-full ${seg.color} shrink-0 mt-1`} />
                     <div className="min-w-0">
                       <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">{seg.label}</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                         {formatMinor(seg.amount, ccy, true)} ({pct.toFixed(1)}%)
                       </div>
                     </div>

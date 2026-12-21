@@ -346,7 +346,7 @@ export function App() {
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <img src="/icon.svg" alt="GetFinance" className="w-12 h-12 rounded-2xl animate-pulse" />
-          <div className="text-xs font-semibold text-slate-400">Loading GetFinance...</div>
+          <div className="text-xs font-semibold text-muted">Loading GetFinance...</div>
         </div>
       </div>
     );

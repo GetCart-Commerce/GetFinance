@@ -17,6 +17,8 @@ Defined in [web/src/index.css](web/src/index.css):
 | Primary Hover (`--gf-accent-hover`) | `#065f46` (`emerald-800`) | `#065f46` (`emerald-800`) | Primary button hover state |
 | Semantic Status | `emerald-700` / `amber-500` / `rose-600` | `emerald-400` / `amber-400` / `rose-400` | Income/Approve, Caution/Offline, Spend/Debt/Block |
 
+Tailwind v4 `@theme inline` maps these variables to `bg-canvas`, `bg-surface`, `text-ink`, `text-muted`, `bg-accent`, and `hover:bg-accent-hover` so theme toggles resolve dynamically at runtime. Reusable primitives (`Card`, `Button`, `Input`, `Select`) live in [web/src/components/ui.tsx](web/src/components/ui.tsx).
+
 ## Typography
 - **Body**: `Inter` (`--font-sans`)
 - **Headings (`h1`, `h2`, `h3`)**: `Plus Jakarta Sans` (`--font-display`)

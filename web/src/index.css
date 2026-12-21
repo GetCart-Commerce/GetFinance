@@ -2,6 +2,15 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme inline {
+  --color-canvas: var(--gf-bg-canvas);
+  --color-surface: var(--gf-bg-surface);
+  --color-ink: var(--gf-text-primary);
+  --color-muted: var(--gf-text-muted);
+  --color-accent: var(--gf-accent);
+  --color-accent-hover: var(--gf-accent-hover);
+}
+
 @layer base {
   :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

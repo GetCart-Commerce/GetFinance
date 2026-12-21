@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Sliders, Sparkles, KeyRound, Trash2, Copy, Check, LogOut, Terminal, Plug } from 'lucide-react';
 import { api, type AIConfig, type APIKeyItem, type Ledger, type User } from '../lib/api';
 import { parseHumanAmountToMinor } from '../lib/format';
+import { Button, Card, Input, Select } from '../components/ui';
 
 interface SettingsPageProps {
   user: User;
@@ -152,6 +153,12 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
     setTimeout(() => setCopiedKey(false), 1800);
   };
 
+  const isCapError = capMsg !== '' && capMsg !== 'Ledger caps saved.';
+  const isAiError =
+    aiMsg !== '' &&
+    aiMsg !== 'BYOK AI provider encrypted and saved.' &&
+    aiMsg !== 'BYOK AI provider disconnected.';
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-2">
@@ -161,17 +168,14 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
             Signed in as {user.name} ({user.email})
           </p>
         </div>
-        <button
-          onClick={onLogout}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-semibold hover:opacity-90 cursor-pointer"
-        >
+        <Button variant="danger" size="sm" onClick={onLogout}>
           <LogOut className="w-3.5 h-3.5" />
           <span>Sign Out</span>
-        </button>
+        </Button>
       </div>
 
       {onOpenConnections && (
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <Plug className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -181,22 +185,15 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               Connect read-only Gmail IMAP App Password or OAuth2 per ledger for the In-App AI Agent.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onOpenConnections}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shrink-0 cursor-pointer"
-          >
+          <Button variant="primary" size="sm" onClick={onOpenConnections} className="shrink-0">
             <Plug className="w-3.5 h-3.5" />
             <span>Manage Connections</span>
-          </button>
-        </div>
+          </Button>
+        </Card>
       )}
 
       {/* Ledger Guardrail Caps */}
-      <form
-        onSubmit={handleSaveCaps}
-        className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4"
-      >
+      <Card as="form" onSubmit={handleSaveCaps} className="space-y-4">
         <div className="flex items-center gap-2">
           <Sliders className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -205,49 +202,52 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div>
-            <label htmlFor="settings-ledger-name" className="block text-slate-600 dark:text-slate-400 mb-1">Ledger Name</label>
-            <input
+            <label htmlFor="settings-ledger-name" className="block text-muted mb-1">Ledger Name</label>
+            <Input
               id="settings-ledger-name"
               type="text"
               value={ledgerName}
               onChange={(e) => setLedgerName(e.target.value)}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
           </div>
           <div>
-            <label htmlFor="settings-weekly-cap" className="block text-slate-600 dark:text-slate-400 mb-1">Weekly Safe Allowance (IDR)</label>
-            <input
+            <label htmlFor="settings-weekly-cap" className="block text-muted mb-1">Weekly Safe Allowance (IDR)</label>
+            <Input
               id="settings-weekly-cap"
               type="text"
               value={weeklyCap}
               onChange={(e) => setWeeklyCap(e.target.value)}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="tabular-nums font-semibold"
             />
           </div>
           <div>
-            <label htmlFor="settings-monthly-cap" className="block text-slate-600 dark:text-slate-400 mb-1">Monthly Expense Cap (IDR)</label>
-            <input
+            <label htmlFor="settings-monthly-cap" className="block text-muted mb-1">Monthly Expense Cap (IDR)</label>
+            <Input
               id="settings-monthly-cap"
               type="text"
               value={monthlyCap}
               onChange={(e) => setMonthlyCap(e.target.value)}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="tabular-nums font-semibold"
             />
           </div>
         </div>
         {activeLedger.role === 'owner' && (
-          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer">
+          <Button type="submit" variant="primary" size="sm">
             Save Guardrail Caps
-          </button>
+          </Button>
         )}
-        {capMsg && <div className="text-xs text-emerald-700 dark:text-emerald-400">{capMsg}</div>}
-      </form>
+        {capMsg && (
+          <div
+            role={isCapError ? 'alert' : 'status'}
+            className={`text-xs ${isCapError ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}
+          >
+            {capMsg}
+          </div>
+        )}
+      </Card>
 
       {/* Outbound BYOK AI Adapter */}
-      <form
-        onSubmit={handleSaveAI}
-        className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4"
-      >
+      <Card as="form" onSubmit={handleSaveAI} className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -265,8 +265,9 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Provider</label>
-            <select
+            <label htmlFor="settings-ai-provider" className="block text-muted mb-1">Provider</label>
+            <Select
+              id="settings-ai-provider"
               value={aiProvider}
               onChange={(e) => {
                 const p = e.target.value as 'openai' | 'gemini' | 'anthropic' | 'ollama';
@@ -276,65 +277,69 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
                 if (p === 'anthropic') setAiModel('claude-3-5-haiku-latest');
                 if (p === 'ollama') setAiModel('llama3.2');
               }}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
             >
               <option value="openai">OpenAI (or OpenAI-compatible)</option>
               <option value="gemini">Google Gemini</option>
               <option value="anthropic">Anthropic Claude</option>
               <option value="ollama">Ollama (Self-Hosted)</option>
-            </select>
+            </Select>
           </div>
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Model Name</label>
-            <input
+            <label htmlFor="settings-ai-model" className="block text-muted mb-1">Model Name</label>
+            <Input
+              id="settings-ai-model"
               type="text"
               required
               value={aiModel}
               onChange={(e) => setAiModel(e.target.value)}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
           </div>
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">API Key {existingAI?.has_api_key ? '(leave blank to keep)' : ''}</label>
-            <input
+            <label htmlFor="settings-ai-key" className="block text-muted mb-1">
+              API Key {existingAI?.has_api_key ? '(leave blank to keep)' : ''}
+            </label>
+            <Input
+              id="settings-ai-key"
               type="password"
               value={aiKey}
               onChange={(e) => setAiKey(e.target.value)}
               placeholder={aiProvider === 'ollama' ? 'Optional for Ollama' : 'sk-... / AIza...'}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
           </div>
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Custom Base URL (optional)</label>
-            <input
+            <label htmlFor="settings-ai-base-url" className="block text-muted mb-1">Custom Base URL (optional)</label>
+            <Input
+              id="settings-ai-base-url"
               type="url"
               value={aiBaseUrl}
               onChange={(e) => setAiBaseUrl(e.target.value)}
               placeholder="e.g. http://localhost:11434"
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
           </div>
         </div>
 
         <div className="flex gap-2">
-          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer">
+          <Button type="submit" variant="primary" size="sm">
             Save AI Provider
-          </button>
+          </Button>
           {existingAI && (
-            <button
-              type="button"
-              onClick={handleDeleteAI}
-              className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 text-xs font-semibold cursor-pointer"
-            >
+            <Button type="button" variant="neutral" size="sm" onClick={handleDeleteAI} className="text-rose-600 dark:text-rose-400">
               Disconnect
-            </button>
+            </Button>
           )}
         </div>
-        {aiMsg && <div className="text-xs text-emerald-700 dark:text-emerald-400">{aiMsg}</div>}
-      </form>
+        {aiMsg && (
+          <div
+            role={isAiError ? 'alert' : 'status'}
+            className={`text-xs ${isAiError ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}
+          >
+            {aiMsg}
+          </div>
+        )}
+      </Card>
 
       {/* Inbound Scoped API Keys + MCP Server */}
-      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+      <Card className="space-y-4">
         <div className="flex items-center gap-2">
           <KeyRound className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">Inbound External AI &amp; MCP Access</h2>
@@ -345,12 +350,13 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
 
         <form onSubmit={handleCreateKey} className="space-y-3 text-xs">
           <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
-            <input
+            <Input
               type="text"
+              aria-label="API key label"
               value={keyName}
               onChange={(e) => setKeyName(e.target.value)}
               placeholder="Key label (e.g. Claude Desktop)"
-              className="flex-1 rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
+              className="sm:w-auto flex-1"
             />
             <label className="inline-flex items-center gap-1.5 px-2 text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
@@ -361,9 +367,9 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               />
               <span>Allow write (log_expense)</span>
             </label>
-            <button type="submit" className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-700 text-white font-semibold cursor-pointer">
+            <Button type="submit" variant="secondary" size="sm">
               Generate API Key
-            </button>
+            </Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Allowed Ledgers:</span>
@@ -398,19 +404,25 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
             </div>
             <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800">
               <code className="text-xs break-all text-slate-900 dark:text-emerald-300">{newlyCreatedKey}</code>
-              <button
+              <Button
                 type="button"
+                variant="neutral"
+                size="sm"
                 onClick={() => copyStr(newlyCreatedKey)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold shrink-0 cursor-pointer"
+                className="shrink-0 min-h-10 sm:min-h-9 px-3"
               >
                 {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 {copiedKey ? 'Copied' : 'Copy'}
-              </button>
+              </Button>
             </div>
           </div>
         )}
 
-        {keyMsg && <div className="text-xs text-rose-600 dark:text-rose-400">{keyMsg}</div>}
+        {keyMsg && (
+          <div role="alert" className="text-xs text-rose-600 dark:text-rose-400">
+            {keyMsg}
+          </div>
+        )}
 
         {keys.length > 0 && (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -419,13 +431,14 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
                 <div>
                   <div className="font-semibold text-slate-900 dark:text-white">
                     {k.name}{' '}
-                    <code className="ml-1 text-[11px] text-slate-400">{k.key_prefix}...</code>
+                    <code className="ml-1 text-[11px] text-muted">{k.key_prefix}...</code>
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">Scopes: {k.scopes.join(', ')}</div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => handleRevokeKey(k.id)}
-                  className="p-2 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 cursor-pointer"
+                  className="min-h-11 min-w-11 flex items-center justify-center rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 cursor-pointer"
                   aria-label="Revoke API key"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -452,7 +465,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
           </div>
           <pre className="text-[11px] overflow-x-auto leading-relaxed">{mcpSnippet}</pre>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

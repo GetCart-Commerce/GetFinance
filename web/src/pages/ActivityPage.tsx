@@ -27,6 +27,7 @@ import {
   type SortByMode,
 } from '../lib/activityFilter';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Button, Card } from '../components/ui';
 
 interface ActivityPageProps {
   ledger: Ledger;
@@ -323,28 +324,28 @@ export function ActivityPage({
         {expanded && (
           <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                 Account Flow (Source: {entry.source})
               </div>
               {ledger.role !== 'viewer' && !isEditing && (
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="neutral"
+                    size="sm"
                     onClick={() => (onEditEntry ? onEditEntry(entry) : startEdit(entry))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                   >
                     <Pencil className="w-3 h-3" />
                     <span>Edit</span>
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
                     disabled={busyId === entry.id}
                     onClick={() => handleDeleteEntry(entry)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
                     <span>Delete</span>
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -395,21 +396,21 @@ export function ActivityPage({
                   )}
                 </div>
                 <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="neutral"
+                    size="sm"
                     onClick={() => setEditId(null)}
-                    className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
                   >
                     Cancel
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
                     disabled={busyId === entry.id}
                     onClick={() => handleSaveEntry(entry)}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer"
                   >
                     {busyId === entry.id ? 'Saving...' : 'Save'}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -419,13 +420,13 @@ export function ActivityPage({
                 <div key={line.id} className="flex items-center justify-between gap-2 tabular-nums">
                   <div>
                     <span className="font-medium text-slate-800 dark:text-slate-200">{line.account_name}</span>
-                    <span className="ml-1.5 text-[10px] uppercase text-slate-400">{line.account_type}</span>
+                    <span className="ml-1.5 text-[10px] uppercase text-muted">{line.account_type}</span>
                   </div>
                   <div className={line.amount_minor >= 0 ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'}>
                     {line.amount_minor >= 0 ? '+ ' : '- '}
                     {formatMinor(Math.abs(line.amount_minor), line.currency)}
                     {line.currency !== ccy && (
-                      <span className="text-slate-400 font-normal ml-1">
+                      <span className="text-muted font-normal ml-1">
                         ({formatMinor(Math.abs(line.base_amount_minor), ccy)})
                       </span>
                     )}
@@ -454,6 +455,7 @@ export function ActivityPage({
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <input
             type="month"
+            aria-label="Select month"
             value={month}
             onChange={(e) => onChangeMonth(e.target.value)}
             className="rounded-xl px-3 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 tabular-nums"
@@ -480,6 +482,7 @@ export function ActivityPage({
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
+            aria-label="Search merchant or description"
             value={query}
             onChange={(e) => onChangeQuery(e.target.value)}
             placeholder="Search merchant or description..."
@@ -541,7 +544,7 @@ export function ActivityPage({
 
       {/* Collapsible Advanced Filters Panel */}
       {showFilters && (
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3 text-xs">
+        <Card className="p-4 space-y-3 text-xs">
           <div className="flex items-center justify-between">
             <span className="font-bold text-slate-800 dark:text-slate-100">Advanced Filters</span>
             {activeFilterCount > 0 && (
@@ -706,7 +709,7 @@ export function ActivityPage({
               </div>
             )}
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Active Filter Chips */}
@@ -823,9 +826,9 @@ export function ActivityPage({
 
       {/* Entries List (Flat or Grouped) */}
       {filteredEntries.length === 0 ? (
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+        <Card className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
           No matching entries for {month}.
-        </div>
+        </Card>
       ) : groupBy === 'none' ? (
         <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
           {filteredEntries.map(renderEntryRow)}
@@ -849,6 +852,7 @@ export function ActivityPage({
               >
                 <button
                   type="button"
+                  aria-expanded={!collapsed}
                   onClick={() => setCollapsedGroups((prev) => ({ ...prev, [grp.key]: !collapsed }))}
                   className="w-full px-5 py-3.5 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition cursor-pointer space-y-2"
                 >
@@ -861,7 +865,7 @@ export function ActivityPage({
                         </span>
                       </div>
                       {grp.sublabel && (
-                        <div className="text-[11px] text-slate-400 mt-0.5">{grp.sublabel}</div>
+                        <div className="text-xs text-muted mt-0.5">{grp.sublabel}</div>
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0 tabular-nums">
@@ -870,7 +874,7 @@ export function ActivityPage({
                           {formatMinor(grp.totalMinor, ccy)}
                         </div>
                         {hasBudget && (
-                          <div className={`text-[11px] font-semibold ${overBudget ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'}`}>
+                          <div className={`text-xs font-semibold ${overBudget ? 'text-rose-600 dark:text-rose-400' : 'text-muted'}`}>
                             {overBudget
                               ? `Over by ${formatMinor(Math.abs(remMinor), ccy)}`
                               : `${formatMinor(remMinor, ccy)} left of ${formatMinor(grp.budgetMinor || 0, ccy)}`}
@@ -889,7 +893,7 @@ export function ActivityPage({
                       <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                         <div className={`h-full rounded-full transition-[width] duration-300 ease-out ${barColor}`} style={{ width: `${barWidth}%` }} />
                       </div>
-                      <div className="flex justify-between text-[10px] text-slate-600 dark:text-slate-400 tabular-nums">
+                      <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400 tabular-nums">
                         <span>{pct}% of monthly budget</span>
                         <span>Cap: {formatMinor(grp.budgetMinor || 0, ccy)}</span>
                       </div>

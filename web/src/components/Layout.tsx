@@ -141,9 +141,10 @@ export function Layout({
             </div>
           </div>
           <button
+            type="button"
             onClick={onToggleDark}
             aria-label="Toggle color theme"
-            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 dark:text-slate-400 transition"
+            className="min-h-10 min-w-10 flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 dark:text-slate-400 transition cursor-pointer"
           >
             {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
@@ -151,7 +152,7 @@ export function Layout({
 
         {/* Ledger Switcher in Sidebar */}
         <div className="p-3 border-b border-slate-100 dark:border-slate-800/80">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-2 mb-1.5">Active Ledger</div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted px-2 mb-1.5">Active Ledger</div>
           <div className="space-y-1">
             {ledgers.map((l) => {
               const selected = l.id === activeLedger.id;
