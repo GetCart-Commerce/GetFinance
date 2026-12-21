@@ -352,7 +352,7 @@ export function AgentPage({
         >
           <span>Pending Review</span>
           {pendingCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-700 text-white">
               {pendingCount}
             </span>
           )}
@@ -494,7 +494,7 @@ export function AgentPage({
                   <div
                     className={`max-w-2xl rounded-2xl px-4 py-2.5 text-xs sm:text-sm whitespace-pre-wrap leading-relaxed ${
                       isUser
-                        ? 'bg-emerald-600 text-white'
+                        ? 'bg-emerald-700 text-white'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200/70 dark:border-slate-700'
                     }`}
                   >
@@ -518,7 +518,7 @@ export function AgentPage({
               </span>
               <button
                 onClick={() => setTab('review')}
-                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer"
               >
                 Review Now
               </button>
@@ -545,12 +545,12 @@ export function AgentPage({
               onChange={(e) => setDraft(e.target.value)}
               disabled={!canEdit || sending}
               placeholder={canEdit ? 'Ask the AI Agent to scrape Gmail, audit spending, or create a schedule...' : 'Viewer role cannot send chat actions'}
-              className="flex-1 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+              className="flex-1 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
             <button
               type="submit"
               disabled={!canEdit || sending || !draft.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Send</span>
@@ -583,7 +583,7 @@ export function AgentPage({
               <button
                 onClick={handleApproveAll}
                 disabled={approvingAll}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-60"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 <span>{approvingAll ? 'Approving...' : `Approve All (${pendingCount})`}</span>
@@ -645,7 +645,7 @@ export function AgentPage({
                         <button
                           onClick={() => handleApproveOne(item.id)}
                           disabled={busyStagedId === item.id}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>Approve</span>

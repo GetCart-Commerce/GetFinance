@@ -21,6 +21,7 @@ import {
   type Ledger,
 } from '../lib/api';
 import { connectionStatusTone, formatShortDateTime, partitionCatalog } from '../lib/agentHelpers';
+import { ModalSheet } from '../components/ModalSheet';
 
 interface ConnectionsPageProps {
   activeLedger: Ledger;
@@ -184,7 +185,7 @@ export function ConnectionsPage({ activeLedger, onOpenAgent, onNotify }: Connect
         </div>
         <button
           onClick={onOpenAgent}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
         >
           <Sparkles className="w-3.5 h-3.5" />
           <span>Open AI Agent</span>
@@ -329,7 +330,7 @@ export function ConnectionsPage({ activeLedger, onOpenAgent, onNotify }: Connect
                 {canEdit && (
                   <button
                     onClick={() => openConnectModal(prov)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Connect {prov.display_name}</span>
@@ -373,24 +374,30 @@ export function ConnectionsPage({ activeLedger, onOpenAgent, onNotify }: Connect
       </section>
 
       {/* Connect Provider Modal */}
-      {modalProvider && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-0 sm:p-4">
-          <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl animate-sheet">
+      <ModalSheet
+        open={Boolean(modalProvider)}
+        onClose={() => setModalProvider(null)}
+        titleId="connect-provider-modal-title"
+        maxWidthClass="sm:max-w-lg"
+      >
+        {modalProvider && (
+          <div className="p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                <h3 id="connect-provider-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
                   Connect {modalProvider.display_name}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   Credentials are encrypted with AES-256-GCM before storage.
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setModalProvider(null)}
                 aria-label="Close modal"
-                className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
@@ -413,12 +420,12 @@ export function ConnectionsPage({ activeLedger, onOpenAgent, onNotify }: Connect
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-xs font-bold">{m.label}</span>
                         {m.recommended && (
-                          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-600 text-white">
+                          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-700 text-white">
                             Recommended
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">{m.description}</p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-snug">{m.description}</p>
                     </button>
                   );
                 })}
@@ -433,33 +440,37 @@ export function ConnectionsPage({ activeLedger, onOpenAgent, onNotify }: Connect
                   </div>
                 ) : (
                   <div className="rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3.5 text-slate-600 dark:text-slate-300">
-                    You will be redirected to Google to grant read-only access (<code className="text-emerald-600 dark:text-emerald-400">gmail.readonly</code>).
+                    You will be redirected to Google to grant read-only access (<code className="text-emerald-700 dark:text-emerald-400">gmail.readonly</code>).
                   </div>
                 )
               ) : (
                 <>
-                  {(currentMethod?.fields || []).map((f) => (
-                    <div key={f.key}>
-                      <label className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
-                        {f.label} {f.required ? '*' : ''}
-                      </label>
-                      <input
-                        type={f.type === 'password' ? 'password' : f.type === 'email' ? 'email' : 'text'}
-                        required={f.required}
-                        value={fieldValues[f.key] || ''}
-                        onChange={(e) => setFieldValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                        placeholder={f.placeholder || ''}
-                        className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
-                      />
-                      {f.help && <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{f.help}</p>}
-                    </div>
-                  ))}
+                  {(currentMethod?.fields || []).map((f) => {
+                    const fieldId = `conn-field-${f.key}`;
+                    return (
+                      <div key={f.key}>
+                        <label htmlFor={fieldId} className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                          {f.label} {f.required ? '*' : ''}
+                        </label>
+                        <input
+                          id={fieldId}
+                          type={f.type === 'password' ? 'password' : f.type === 'email' ? 'email' : 'text'}
+                          required={f.required}
+                          value={fieldValues[f.key] || ''}
+                          onChange={(e) => setFieldValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                          placeholder={f.placeholder || ''}
+                          className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
+                        />
+                        {f.help && <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">{f.help}</p>}
+                      </div>
+                    );
+                  })}
                   <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-200 cursor-pointer pt-1">
                     <input
                       type="checkbox"
                       checked={testOnSave}
                       onChange={(e) => setTestOnSave(e.target.checked)}
-                      className="rounded accent-emerald-600"
+                      className="rounded accent-emerald-700"
                     />
                     <span>Verify read-only IMAP EXAMINE connection on save</span>
                   </label>
@@ -467,7 +478,7 @@ export function ConnectionsPage({ activeLedger, onOpenAgent, onNotify }: Connect
               )}
 
               {modalError && (
-                <div className="rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-3 py-2 text-rose-700 dark:text-rose-300">
+                <div role="alert" className="rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-3 py-2 text-rose-700 dark:text-rose-300">
                   {modalError}
                 </div>
               )}
@@ -476,22 +487,22 @@ export function ConnectionsPage({ activeLedger, onOpenAgent, onNotify }: Connect
                 <button
                   type="button"
                   onClick={() => setModalProvider(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
+                  className="px-4 min-h-11 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving || (selectedAuth === 'oauth2' && Boolean(currentMethod && !currentMethod.available))}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 min-h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {saving ? 'Connecting...' : selectedAuth === 'oauth2' ? 'Continue with Google' : 'Save & Connect'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </ModalSheet>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { X, Sparkles, WifiOff, CheckCircle2 } from 'lucide-react';
 import { api, type Account, type Goal, type JournalEntry, type Ledger, type RecordActionPayload } from '../lib/api';
 import { formatMinor, formatQuantity, getInstrument, parseHumanAmountToMinor, todayISO } from '../lib/format';
 import { enqueueOutbox } from '../lib/offline';
+import { ModalSheet } from './ModalSheet';
 
 type ActionKind = 'spend' | 'income' | 'move' | 'split' | 'sync';
 
@@ -360,301 +361,310 @@ export function QuickAddSheet({ open, onClose, ledger, accounts, goals = [], edi
           : 'Destination Account';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-slate-950/60 backdrop-blur-xs">
-      <div className="absolute inset-0" onClick={onClose} />
-      <div className="relative w-full md:max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl md:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto animate-sheet safe-bottom">
-        <div className="sticky top-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm px-5 pt-3 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2 md:hidden" />
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editingEntry ? 'Edit Entry' : 'Quick Entry'}</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {editingEntry ? 'Update any field of this transaction' : `${ledger.name} (${ledger.kind})`}
-            </p>
+    <ModalSheet open={open} onClose={onClose} titleId="quick-add-sheet-title">
+      <div className="sticky top-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm px-5 pt-3 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2 md:hidden" />
+          <h2 id="quick-add-sheet-title" className="text-lg font-bold text-slate-900 dark:text-white">{editingEntry ? 'Edit Entry' : 'Quick Entry'}</h2>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {editingEntry ? 'Update any field of this transaction' : `${ledger.name} (${ledger.kind})`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close Quick Entry"
+          className="min-h-11 min-w-11 flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-3 border border-slate-200/80 dark:border-slate-700/70">
+          <label htmlFor="qa-natural-text" className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5 mb-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            Natural Text Entry
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="qa-natural-text"
+              type="text"
+              value={naturalText}
+              onChange={(e) => setNaturalText(e.target.value)}
+              placeholder='e.g. "ramen 120k bca cc"'
+              className="flex-1 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+            <button
+              type="button"
+              onClick={handleParseNatural}
+              disabled={parsingAI || !naturalText.trim()}
+              className="px-3.5 py-2 min-h-11 rounded-xl bg-slate-900 dark:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+            >
+              {parsingAI ? '...' : 'Parse'}
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Close Quick Entry"
-            className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {aiNote && <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1.5">{aiNote}</div>}
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-3 border border-slate-200/80 dark:border-slate-700/70">
-            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              Natural Text Entry
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={naturalText}
-                onChange={(e) => setNaturalText(e.target.value)}
-                placeholder='e.g. "ramen 120k bca cc"'
-                className="flex-1 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
+        <div>
+          <div className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
+            {ACTION_TABS.map((t) => (
               <button
+                key={t.key}
                 type="button"
-                onClick={handleParseNatural}
-                disabled={parsingAI || !naturalText.trim()}
-                className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                onClick={() => setAction(t.key)}
+                className={`py-2 min-h-10 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  action === t.key
+                    ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
               >
-                {parsingAI ? '...' : 'Parse'}
+                {t.label}
               </button>
-            </div>
-            {aiNote && <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1.5">{aiNote}</div>}
+            ))}
           </div>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1.5 px-1">
+            {ACTION_TABS.find((t) => t.key === action)?.hint}
+          </p>
+        </div>
 
-          <div>
-            <div className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
-              {ACTION_TABS.map((t) => (
+        {isNativeMove && nativeInst && nativeAcct ? (
+          <div className="space-y-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/25 border border-violet-200 dark:border-violet-900 p-3.5">
+            <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300">
+              <span>
+                {isBuyNative ? 'Buy' : 'Sell'} {nativeAcct.name} ({nativeAcct.currency})
+              </span>
+              {parsedQtyMinor > 0 && (
+                <span className="tabular-nums">
+                  {formatQuantity(parsedQtyMinor, nativeAcct.currency, nativeInst.unit_label, nativeInst.decimals)}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="qa-qty" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Quantity ({nativeInst.unit_label})
+                </label>
+                <input
+                  id="qa-qty"
+                  type="text"
+                  inputMode="decimal"
+                  value={qtyInput}
+                  onChange={(e) => setQtyInput(e.target.value)}
+                  placeholder={nativeInst.decimals === 0 ? 'e.g. 5' : 'e.g. 0.5'}
+                  className="w-full text-xl font-bold tabular-nums px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  required
+                />
+              </div>
+              <div>
+                <div className="flex items-baseline justify-between mb-1">
+                  <label htmlFor="qa-total-rp" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Total Value ({ledger.base_currency})
+                  </label>
+                  {parsedTotalRpMinor > 0 && (
+                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      {formatMinor(parsedTotalRpMinor, ledger.base_currency)}
+                    </span>
+                  )}
+                </div>
+                <input
+                  id="qa-total-rp"
+                  type="text"
+                  inputMode="decimal"
+                  value={totalRpInput}
+                  onChange={(e) => setTotalRpInput(e.target.value)}
+                  placeholder="e.g. 2.85jt or 500k"
+                  className="w-full text-xl font-bold tabular-nums px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  required
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[100_000, 500_000, 1_000_000, 5_000_000].map((v) => (
                 <button
-                  key={t.key}
+                  key={v}
                   type="button"
-                  onClick={() => setAction(t.key)}
-                  className={`py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                    action === t.key
-                      ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
+                  onClick={() => addChipAmount(v)}
+                  className="px-3 min-h-10 rounded-lg bg-white dark:bg-slate-900 hover:bg-violet-100 dark:hover:bg-violet-900/50 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 tabular-nums cursor-pointer"
                 >
-                  {t.label}
+                  +{v >= 1_000_000 ? `${v / 1_000_000}jt` : `${v / 1_000}k`}
                 </button>
               ))}
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 px-1">
-              {ACTION_TABS.find((t) => t.key === action)?.hint}
-            </p>
+            {impliedUnitPriceMinor > 0 && (
+              <div className="text-xs text-violet-800 dark:text-violet-300 font-semibold tabular-nums">
+                Implied price: {formatMinor(impliedUnitPriceMinor, ledger.base_currency)} / {nativeInst.unit_label}
+              </div>
+            )}
           </div>
-
-          {isNativeMove && nativeInst && nativeAcct ? (
-            <div className="space-y-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/25 border border-violet-200 dark:border-violet-900 p-3.5">
-              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300">
-                <span>
-                  {isBuyNative ? 'Buy' : 'Sell'} {nativeAcct.name} ({nativeAcct.currency})
+        ) : (
+          <div>
+            <div className="flex items-baseline justify-between mb-1">
+              <label htmlFor="qa-amount" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Amount ({activeCurrency})
+              </label>
+              {parsedMinor > 0 && (
+                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                  {formatMinor(parsedMinor, activeCurrency)}
                 </span>
-                {parsedQtyMinor > 0 && (
-                  <span className="tabular-nums">
-                    {formatQuantity(parsedQtyMinor, nativeAcct.currency, nativeInst.unit_label, nativeInst.decimals)}
-                  </span>
-                )}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Quantity ({nativeInst.unit_label})
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={qtyInput}
-                    onChange={(e) => setQtyInput(e.target.value)}
-                    placeholder={nativeInst.decimals === 0 ? 'e.g. 5' : 'e.g. 0.5'}
-                    className="w-full text-xl font-bold tabular-nums px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-500"
-                    required
-                  />
-                </div>
-                <div>
-                  <div className="flex items-baseline justify-between mb-1">
-                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                      Total Value ({ledger.base_currency})
-                    </label>
-                    {parsedTotalRpMinor > 0 && (
-                      <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                        {formatMinor(parsedTotalRpMinor, ledger.base_currency)}
-                      </span>
-                    )}
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={totalRpInput}
-                    onChange={(e) => setTotalRpInput(e.target.value)}
-                    placeholder="e.g. 2.85jt or 500k"
-                    className="w-full text-xl font-bold tabular-nums px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-500"
-                    required
-                  />
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {[100_000, 500_000, 1_000_000, 5_000_000].map((v) => (
+              )}
+            </div>
+            <input
+              id="qa-amount"
+              type="text"
+              inputMode="decimal"
+              value={amountInput}
+              onChange={(e) => setAmountInput(e.target.value)}
+              placeholder="e.g. 120k or 2.5jt"
+              className="w-full text-2xl font-bold tabular-nums px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              required
+            />
+            {activeCurrency === 'IDR' && (
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {[50_000, 100_000, 250_000, 500_000, 1_000_000].map((v) => (
                   <button
                     key={v}
                     type="button"
                     onClick={() => addChipAmount(v)}
-                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-violet-100 dark:hover:bg-violet-900/50 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 tabular-nums cursor-pointer"
+                    className="px-3 min-h-10 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-xs font-medium text-slate-700 dark:text-slate-200 tabular-nums cursor-pointer"
                   >
                     +{v >= 1_000_000 ? `${v / 1_000_000}jt` : `${v / 1_000}k`}
                   </button>
                 ))}
               </div>
-              {impliedUnitPriceMinor > 0 && (
-                <div className="text-xs text-violet-800 dark:text-violet-300 font-semibold tabular-nums">
-                  Implied price: {formatMinor(impliedUnitPriceMinor, ledger.base_currency)} / {nativeInst.unit_label}
-                </div>
-              )}
-            </div>
-          ) : (
-            <div>
-              <div className="flex items-baseline justify-between mb-1">
-                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  Amount ({activeCurrency})
-                </label>
-                {parsedMinor > 0 && (
-                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                    {formatMinor(parsedMinor, activeCurrency)}
-                  </span>
-                )}
-              </div>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-                placeholder="e.g. 120k or 2.5jt"
-                className="w-full text-2xl font-bold tabular-nums px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                required
-              />
-              {activeCurrency === 'IDR' && (
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {[50_000, 100_000, 250_000, 500_000, 1_000_000].map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => addChipAmount(v)}
-                      className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-xs font-medium text-slate-700 dark:text-slate-200 tabular-nums cursor-pointer"
-                    >
-                      +{v >= 1_000_000 ? `${v / 1_000_000}jt` : `${v / 1_000}k`}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">{fromLabel}</label>
-              <select
-                value={fromId}
-                onChange={(e) => setFromId(e.target.value)}
-                className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              >
-                {fromOptions.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.currency})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">{toLabel}</label>
-              <select
-                value={toId}
-                onChange={(e) => setToId(e.target.value)}
-                className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              >
-                {toOptions.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.currency})
-                  </option>
-                ))}
-              </select>
-            </div>
+            )}
           </div>
+        )}
 
-          {goals.length > 0 && (
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                Goal Bucket (optional)
-              </label>
-              <select
-                value={goalId}
-                onChange={(e) => setGoalId(e.target.value)}
-                className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              >
-                <option value="">None (not linked to a goal)</option>
-                {goals.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {needsFX && (
-            <div className="rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 p-3">
-              <label className="block text-xs font-semibold text-sky-900 dark:text-sky-200 mb-1">
-                FX Rate (1 {activeCurrency} = ? {ledger.base_currency})
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={fxRateInput}
-                onChange={(e) => setFxRateInput(e.target.value)}
-                className="w-full rounded-lg px-3 py-2 text-sm tabular-nums bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-sky-200 dark:border-sky-800"
-              />
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Merchant / Title</label>
-              <input
-                type="text"
-                value={merchant}
-                onChange={(e) => setMerchant(e.target.value)}
-                placeholder="e.g. Kopi Kenangan"
-                className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Date</label>
-              <input
-                type="date"
-                value={txDate}
-                onChange={(e) => setTxDate(e.target.value)}
-                className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-          </div>
-
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Notes (optional)</label>
+            <label htmlFor="qa-from-account" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{fromLabel}</label>
+            <select
+              id="qa-from-account"
+              value={fromId}
+              onChange={(e) => setFromId(e.target.value)}
+              className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            >
+              {fromOptions.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({a.currency})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="qa-to-account" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{toLabel}</label>
+            <select
+              id="qa-to-account"
+              value={toId}
+              onChange={(e) => setToId(e.target.value)}
+              className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            >
+              {toOptions.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({a.currency})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {goals.length > 0 && (
+          <div>
+            <label htmlFor="qa-goal-bucket" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Goal Bucket (optional)
+            </label>
+            <select
+              id="qa-goal-bucket"
+              value={goalId}
+              onChange={(e) => setGoalId(e.target.value)}
+              className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            >
+              <option value="">None (not linked to a goal)</option>
+              {goals.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {needsFX && (
+          <div className="rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 p-3">
+            <label htmlFor="qa-fx-rate" className="block text-xs font-semibold text-sky-900 dark:text-sky-200 mb-1">
+              FX Rate (1 {activeCurrency} = ? {ledger.base_currency})
+            </label>
             <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Short memo"
-              className="w-full rounded-xl px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              id="qa-fx-rate"
+              type="number"
+              step="0.01"
+              value={fxRateInput}
+              onChange={(e) => setFxRateInput(e.target.value)}
+              className="w-full rounded-lg px-3 py-2 text-sm tabular-nums bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-sky-200 dark:border-sky-800"
             />
           </div>
+        )}
 
-          {!isOnline && (
-            <div className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 p-3 rounded-xl">
-              <WifiOff className="w-4 h-4 shrink-0" />
-              <span>You are offline. This entry will be saved to your Offline Outbox and synced automatically when online.</span>
-            </div>
-          )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="qa-merchant" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Merchant / Title</label>
+            <input
+              id="qa-merchant"
+              type="text"
+              value={merchant}
+              onChange={(e) => setMerchant(e.target.value)}
+              placeholder="e.g. Kopi Kenangan"
+              className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+          </div>
+          <div>
+            <label htmlFor="qa-date" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Date</label>
+            <input
+              id="qa-date"
+              type="date"
+              value={txDate}
+              onChange={(e) => setTxDate(e.target.value)}
+              className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+          </div>
+        </div>
 
-          {error && (
-            <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-3 rounded-xl">
-              {error}
-            </div>
-          )}
+        <div>
+          <label htmlFor="qa-notes" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Notes (optional)</label>
+          <input
+            id="qa-notes"
+            type="text"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Short memo"
+            className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 transition cursor-pointer"
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>{submitting ? 'Saving...' : editingEntry ? 'Save Changes' : isOnline ? 'Record Entry' : 'Queue Offline'}</span>
-          </button>
-        </form>
-      </div>
-    </div>
+        {!isOnline && (
+          <div className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 p-3 rounded-xl">
+            <WifiOff className="w-4 h-4 shrink-0" />
+            <span>You are offline. This entry will be saved to your Offline Outbox and synced automatically when online.</span>
+          </div>
+        )}
+
+        {error && (
+          <div role="alert" className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-3 rounded-xl">
+            {error}
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="w-full py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 transition cursor-pointer"
+        >
+          <CheckCircle2 className="w-4 h-4" />
+          <span>{submitting ? 'Saving...' : editingEntry ? 'Save Changes' : isOnline ? 'Record Entry' : 'Queue Offline'}</span>
+        </button>
+      </form>
+    </ModalSheet>
   );
 }

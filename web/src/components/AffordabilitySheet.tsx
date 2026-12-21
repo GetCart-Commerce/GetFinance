@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { X, ShieldCheck, AlertTriangle, Ban, Sparkles } from 'lucide-react';
 import { api, type Account, type CheckResult, type Ledger } from '../lib/api';
 import { formatMinor, parseHumanAmountToMinor } from '../lib/format';
+import { ModalSheet } from './ModalSheet';
 
 interface AffordabilitySheetProps {
   open: boolean;
@@ -75,7 +76,7 @@ export function AffordabilitySheet({ open, onClose, ledger, month, accounts }: A
     if (v === 'approve') {
       return {
         bg: 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800',
-        badge: 'bg-emerald-600 text-white',
+        badge: 'bg-emerald-700 text-white',
         icon: ShieldCheck,
         label: 'APPROVE',
       };
@@ -97,100 +98,102 @@ export function AffordabilitySheet({ open, onClose, ledger, month, accounts }: A
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-slate-950/60 backdrop-blur-xs">
-      <div className="absolute inset-0" onClick={onClose} />
-      <div className="relative w-full md:max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl md:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto animate-sheet safe-bottom">
-        <div className="sticky top-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm px-5 pt-3 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2 md:hidden" />
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Can I Buy This?</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Deterministic pre-spend guardrail for {ledger.name}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Close Affordability Check"
-            className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <ModalSheet open={open} onClose={onClose} titleId="affordability-sheet-title">
+      <div className="sticky top-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm px-5 pt-3 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2 md:hidden" />
+          <h2 id="affordability-sheet-title" className="text-lg font-bold text-slate-900 dark:text-white">Can I Buy This?</h2>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            Deterministic pre-spend guardrail for {ledger.name}
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close Affordability Check"
+          className="min-h-11 min-w-11 flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
 
-        <div className="p-5 space-y-4">
-          <form onSubmit={runCheck} className="space-y-3">
+      <div className="p-5 space-y-4">
+        <form onSubmit={runCheck} className="space-y-3">
+          <div>
+            <label htmlFor="aff-item-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              What do you want to buy?
+            </label>
+            <input
+              id="aff-item-name"
+              type="text"
+              value={itemName}
+              onChange={(e) => setItemName(e.target.value)}
+              placeholder="e.g. Mechanical keyboard, weekend trip"
+              className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                What do you want to buy?
+              <label htmlFor="aff-price" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Price ({ledger.base_currency})
               </label>
               <input
+                id="aff-price"
                 type="text"
-                value={itemName}
-                onChange={(e) => setItemName(e.target.value)}
-                placeholder="e.g. Mechanical keyboard, weekend trip"
-                className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                inputMode="decimal"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                placeholder="e.g. 850k or 2.5jt"
+                className="w-full rounded-xl px-3.5 py-2.5 text-sm font-bold tabular-nums bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                required
               />
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  Price ({ledger.base_currency})
-                </label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={amountInput}
-                  onChange={(e) => setAmountInput(e.target.value)}
-                  placeholder="e.g. 850k or 2.5jt"
-                  className="w-full rounded-xl px-3.5 py-2.5 text-sm font-bold tabular-nums bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  Category (optional)
-                </label>
-                <select
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                >
-                  <option value="">Any category</option>
-                  {expenseAccounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex-1 py-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:opacity-95 text-white font-semibold text-sm disabled:opacity-50 cursor-pointer"
+            <div>
+              <label htmlFor="aff-category" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Category (optional)
+              </label>
+              <select
+                id="aff-category"
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="w-full rounded-xl px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
               >
-                {loading ? 'Checking...' : 'Check Math Instantly'}
-              </button>
-              <button
-                type="button"
-                onClick={runAskAI}
-                disabled={askingAI || amountMinor <= 0}
-                className="px-4 py-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:hover:bg-emerald-900/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold text-sm flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>{askingAI ? '...' : 'AI Counsel'}</span>
-              </button>
+                <option value="">Any category</option>
+                {expenseAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
             </div>
-          </form>
+          </div>
 
-          {error && (
-            <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-3 rounded-xl">
-              {error}
-            </div>
-          )}
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 py-3 rounded-xl bg-slate-900 dark:bg-emerald-700 hover:opacity-95 text-white font-semibold text-sm disabled:opacity-50 cursor-pointer"
+            >
+              {loading ? 'Checking...' : 'Check Math Instantly'}
+            </button>
+            <button
+              type="button"
+              onClick={runAskAI}
+              disabled={askingAI || amountMinor <= 0}
+              className="px-4 py-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:hover:bg-emerald-900/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold text-sm flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>{askingAI ? '...' : 'AI Counsel'}</span>
+            </button>
+          </div>
+        </form>
+
+        {error && (
+          <div role="alert" className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-3 rounded-xl">
+            {error}
+          </div>
+        )}
 
           {result && (
             <div className={`rounded-2xl border p-4 space-y-3 ${verdictStyle(result.verdict).bg}`}>
@@ -256,7 +259,6 @@ export function AffordabilitySheet({ open, onClose, ledger, month, accounts }: A
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }

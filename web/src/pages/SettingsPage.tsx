@@ -184,7 +184,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
           <button
             type="button"
             onClick={onOpenConnections}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shrink-0 cursor-pointer"
           >
             <Plug className="w-3.5 h-3.5" />
             <span>Manage Connections</span>
@@ -205,35 +205,38 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Ledger Name</label>
+            <label htmlFor="settings-ledger-name" className="block text-slate-600 dark:text-slate-400 mb-1">Ledger Name</label>
             <input
+              id="settings-ledger-name"
               type="text"
               value={ledgerName}
               onChange={(e) => setLedgerName(e.target.value)}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
           </div>
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Weekly Safe Allowance (IDR)</label>
+            <label htmlFor="settings-weekly-cap" className="block text-slate-600 dark:text-slate-400 mb-1">Weekly Safe Allowance (IDR)</label>
             <input
+              id="settings-weekly-cap"
               type="text"
               value={weeklyCap}
               onChange={(e) => setWeeklyCap(e.target.value)}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Monthly Expense Cap (IDR)</label>
+            <label htmlFor="settings-monthly-cap" className="block text-slate-600 dark:text-slate-400 mb-1">Monthly Expense Cap (IDR)</label>
             <input
+              id="settings-monthly-cap"
               type="text"
               value={monthlyCap}
               onChange={(e) => setMonthlyCap(e.target.value)}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
         </div>
         {activeLedger.role === 'owner' && (
-          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer">
             Save Guardrail Caps
           </button>
         )}
@@ -288,7 +291,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               required
               value={aiModel}
               onChange={(e) => setAiModel(e.target.value)}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
           </div>
           <div>
@@ -298,7 +301,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               value={aiKey}
               onChange={(e) => setAiKey(e.target.value)}
               placeholder={aiProvider === 'ollama' ? 'Optional for Ollama' : 'sk-... / AIza...'}
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
           </div>
           <div>
@@ -308,13 +311,13 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               value={aiBaseUrl}
               onChange={(e) => setAiBaseUrl(e.target.value)}
               placeholder="e.g. http://localhost:11434"
-              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+              className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
           </div>
         </div>
 
         <div className="flex gap-2">
-          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer">
             Save AI Provider
           </button>
           {existingAI && (
@@ -347,7 +350,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               value={keyName}
               onChange={(e) => setKeyName(e.target.value)}
               placeholder="Key label (e.g. Claude Desktop)"
-              className="flex-1 rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+              className="flex-1 rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
             <label className="inline-flex items-center gap-1.5 px-2 text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
@@ -358,7 +361,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
               />
               <span>Allow write (log_expense)</span>
             </label>
-            <button type="submit" className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white font-semibold cursor-pointer">
+            <button type="submit" className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-700 text-white font-semibold cursor-pointer">
               Generate API Key
             </button>
           </div>

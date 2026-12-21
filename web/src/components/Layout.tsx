@@ -95,7 +95,7 @@ export function Layout({
       const target = e.target as HTMLElement | null;
       const inField =
         target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
-      if (inField || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (inField || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('[role="dialog"]')) return;
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         onOpenQuickAdd();
@@ -182,7 +182,7 @@ export function Layout({
         <div className="p-3 space-y-2">
           <button
             onClick={onOpenQuickAdd}
-            className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Quick Entry</span>
@@ -333,38 +333,45 @@ export function Layout({
                 </button>
               )}
               <button
+                type="button"
                 onClick={onToggleDark}
                 aria-label="Toggle color theme"
-                className="md:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="md:hidden min-h-11 min-w-11 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
               <button
+                type="button"
                 onClick={() => onSelectTab('agent')}
                 aria-label="AI Agent"
-                className={`md:hidden p-2 rounded-xl transition ${
+                aria-current={activeTab === 'agent' ? 'page' : undefined}
+                className={`md:hidden min-h-11 min-w-11 flex items-center justify-center rounded-xl transition cursor-pointer ${
                   activeTab === 'agent'
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <Bot className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={() => onSelectTab('connections')}
                 aria-label="Connections"
-                className={`md:hidden p-2 rounded-xl transition ${
+                aria-current={activeTab === 'connections' ? 'page' : undefined}
+                className={`md:hidden min-h-11 min-w-11 flex items-center justify-center rounded-xl transition cursor-pointer ${
                   activeTab === 'connections'
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <Plug className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={() => onSelectTab('settings')}
                 aria-label="Settings and AI"
-                className={`md:hidden p-2 rounded-xl transition ${
+                aria-current={activeTab === 'settings' ? 'page' : undefined}
+                className={`md:hidden min-h-11 min-w-11 flex items-center justify-center rounded-xl transition cursor-pointer ${
                   activeTab === 'settings'
                     ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -378,7 +385,7 @@ export function Layout({
 
         {/* Optional PWA Install Banner */}
         {showInstallHint && (
-          <div className="bg-emerald-600 text-white px-4 py-2.5 text-xs sm:text-sm">
+          <div className="bg-emerald-700 text-white px-4 py-2 text-xs sm:text-sm">
             <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Download className="w-4 h-4 shrink-0" />
@@ -391,13 +398,19 @@ export function Layout({
               <div className="flex items-center gap-2 shrink-0">
                 {installPrompt && (
                   <button
+                    type="button"
                     onClick={handleInstall}
-                    className="px-3 py-1 rounded-lg bg-white text-emerald-700 font-semibold text-xs hover:bg-emerald-50"
+                    className="px-3 min-h-11 rounded-lg bg-white text-emerald-800 font-semibold text-xs hover:bg-emerald-50 cursor-pointer"
                   >
                     Install
                   </button>
                 )}
-                <button onClick={dismissInstall} aria-label="Dismiss install hint" className="p-1 hover:bg-emerald-700 rounded">
+                <button
+                  type="button"
+                  onClick={dismissInstall}
+                  aria-label="Dismiss install hint"
+                  className="min-h-11 min-w-11 flex items-center justify-center hover:bg-emerald-800 rounded-lg cursor-pointer"
+                >
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -435,7 +448,7 @@ export function Layout({
               <button
                 onClick={onOpenQuickAdd}
                 aria-label="Quick Add Entry"
-                className="w-14 h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white shadow-lg shadow-emerald-600/30 flex items-center justify-center ring-4 ring-slate-50 dark:ring-slate-950 transition"
+                className="w-14 h-14 rounded-2xl bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white shadow-lg shadow-emerald-600/30 flex items-center justify-center ring-4 ring-slate-50 dark:ring-slate-950 transition"
               >
                 <Plus className="w-7 h-7 stroke-[2.5]" />
               </button>

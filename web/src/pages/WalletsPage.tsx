@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { api, type Account, type Holding, type Instrument, type Ledger, type ParsedStatement } from '../lib/api';
 import { formatMinor, formatQuantity, getInstrument, parseHumanAmountToMinor, setInstruments as registerInstruments, todayISO } from '../lib/format';
+import { ModalSheet } from '../components/ModalSheet';
 
 interface WalletsPageProps {
   ledgers: Ledger[];
@@ -591,7 +592,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
             <button
               type="button"
               onClick={() => setShowAddAccount((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Account</span>
@@ -614,7 +615,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
               value={acctName}
               onChange={(e) => setAcctName(e.target.value)}
               placeholder="Account Name (e.g. Bibit RDPT)"
-              className="rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+              className="rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
             <select
               value={acctType}
@@ -669,11 +670,11 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
               value={acctBudget}
               onChange={(e) => setAcctBudget(e.target.value)}
               placeholder="Monthly category cap (optional, e.g. 2jt)"
-              className="rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+              className="rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
           )}
           <div className="flex gap-2">
-            <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+            <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer">
               Save Account
             </button>
             <button
@@ -778,9 +779,9 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                                   value={priceInput}
                                   onChange={(e) => setPriceInput(e.target.value)}
                                   placeholder={`Rp per ${h.unit_label}`}
-                                  className="w-28 rounded-lg px-2 py-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 text-xs"
+                                  className="w-28 rounded-lg px-2 py-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 text-xs"
                                 />
-                                <button type="button" onClick={() => handleSetPrice(h.code)} className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer">Save</button>
+                                <button type="button" onClick={() => handleSetPrice(h.code)} className="px-2 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer">Save</button>
                                 <button type="button" onClick={() => setPriceEdit(null)} className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">Cancel</button>
                               </span>
                             ) : (
@@ -834,16 +835,16 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
             </div>
             {showCustom && (
               <form onSubmit={handleAddCustom} className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-                <input required value={custCode} onChange={(e) => setCustCode(e.target.value)} placeholder="Code (e.g. PLTN)" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700" />
-                <input required value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="Name" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700" />
+                <input required value={custCode} onChange={(e) => setCustCode(e.target.value)} placeholder="Code (e.g. PLTN)" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700" />
+                <input required value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="Name" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700" />
                 <select value={custKind} onChange={(e) => setCustKind(e.target.value)} className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700">
                   {['crypto', 'metal', 'stock_idx', 'stock_foreign', 'fund', 'bond', 'other'].map((k) => (
                     <option key={k} value={k}>{k.replace('_', ' ')}</option>
                   ))}
                 </select>
-                <input value={custUnit} onChange={(e) => setCustUnit(e.target.value)} placeholder="Unit (lot, gr, unit)" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700" />
-                <input type="number" min={0} max={8} value={custDecimals} onChange={(e) => setCustDecimals(e.target.value)} placeholder="Decimals" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700" />
-                <button type="submit" className="col-span-2 sm:col-span-5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer">Save instrument</button>
+                <input value={custUnit} onChange={(e) => setCustUnit(e.target.value)} placeholder="Unit (lot, gr, unit)" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700" />
+                <input type="number" min={0} max={8} value={custDecimals} onChange={(e) => setCustDecimals(e.target.value)} placeholder="Decimals" className="rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700" />
+                <button type="submit" className="col-span-2 sm:col-span-5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer">Save instrument</button>
               </form>
             )}
             {holdMsg && <div className="text-xs text-emerald-700 dark:text-emerald-400">{holdMsg}</div>}
@@ -907,9 +908,9 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                                 value={priceInput}
                                 onChange={(e) => setPriceInput(e.target.value)}
                                 placeholder={`Rp per ${h.unit_label}`}
-                                className="w-28 rounded-lg px-2 py-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 text-xs"
+                                className="w-28 rounded-lg px-2 py-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 text-xs"
                               />
-                              <button type="button" onClick={() => handleSetPrice(h.code)} className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer">Save</button>
+                              <button type="button" onClick={() => handleSetPrice(h.code)} className="px-2 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer">Save</button>
                               <button type="button" onClick={() => setPriceEdit(null)} className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">Cancel</button>
                             </span>
                           ) : (
@@ -1088,7 +1089,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                                 type="text"
                                 value={expEditName}
                                 onChange={(e) => setExpEditName(e.target.value)}
-                                className="w-full rounded-xl px-3 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+                                className="w-full rounded-xl px-3 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
                               />
                             </div>
                             <div>
@@ -1101,7 +1102,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                                 value={expEditCap}
                                 onChange={(e) => setExpEditCap(e.target.value)}
                                 placeholder="e.g. 2jt or 500k"
-                                className="w-full rounded-xl px-3 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+                                className="w-full rounded-xl px-3 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
                               />
                             </div>
                           </div>
@@ -1128,7 +1129,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                                 type="button"
                                 disabled={expBusy}
                                 onClick={() => handleSaveExpense(cat)}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer disabled:opacity-50"
+                                className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer disabled:opacity-50"
                               >
                                 {expBusy ? 'Saving...' : 'Save'}
                               </button>
@@ -1222,7 +1223,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                               type="text"
                               value={incEditName}
                               onChange={(e) => setIncEditName(e.target.value)}
-                              className="w-full rounded-xl px-3 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+                              className="w-full rounded-xl px-3 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
                             />
                           </div>
                           <div className="flex items-center justify-between gap-2">
@@ -1248,7 +1249,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                                 type="button"
                                 disabled={incBusy}
                                 onClick={() => handleSaveIncome(src)}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer disabled:opacity-50"
+                                className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer disabled:opacity-50"
                               >
                                 {incBusy ? 'Saving...' : 'Save'}
                               </button>
@@ -1266,58 +1267,64 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
       </div>
 
       {/* Edit Account / Direct Balance Reconciliation Modal */}
-      {editingAcct && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <form
-            onSubmit={handleSaveEdit}
-            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl"
-          >
+      <ModalSheet
+        open={Boolean(editingAcct)}
+        onClose={() => setEditingAcct(null)}
+        titleId="edit-account-modal-title"
+        maxWidthClass="sm:max-w-md"
+      >
+        {editingAcct && (
+          <form onSubmit={handleSaveEdit} className="p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">Edit Account</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <h3 id="edit-account-modal-title" className="text-base font-bold text-slate-900 dark:text-white">Edit Account</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   Update balance directly without creating a manual transaction
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingAcct(null)}
-                className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="Close edit account modal"
+                className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Account Name</label>
+                <label htmlFor="edit-acct-name" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Account Name</label>
                 <input
+                  id="edit-acct-name"
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 text-sm"
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                <label htmlFor="edit-acct-balance" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Current {editingAcct.account_type === 'liability' ? 'Owed Balance' : 'Balance / Quantity'} ({getInstrument(editingAcct.currency)?.unit_label || editingAcct.currency})
                 </label>
                 <input
+                  id="edit-acct-balance"
                   required
                   inputMode="decimal"
                   value={editBalance}
                   onChange={(e) => setEditBalance(e.target.value)}
-                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 text-base font-bold tabular-nums"
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 text-base font-bold tabular-nums"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
                   Any difference is automatically synced against Opening Balance / Valuation (does not affect monthly spending).
                 </p>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Bucket / Subtype</label>
+                <label htmlFor="edit-acct-subtype" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Bucket / Subtype</label>
                 <select
+                  id="edit-acct-subtype"
                   value={editSubtype}
                   onChange={(e) => setEditSubtype(e.target.value)}
                   className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
@@ -1338,18 +1345,19 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Note (optional)</label>
+                <label htmlFor="edit-acct-note" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Note (optional)</label>
                 <input
+                  id="edit-acct-note"
                   value={editNote}
                   onChange={(e) => setEditNote(e.target.value)}
                   placeholder="e.g. Checked m-BCA balance"
-                  className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+                  className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
                 />
               </div>
             </div>
 
             {editErr && (
-              <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-2.5 rounded-xl">
+              <div role="alert" className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-2.5 rounded-xl">
                 {editErr}
               </div>
             )}
@@ -1360,7 +1368,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                 disabled={editBusy || editingAcct.balance_minor !== 0 || editingAcct.base_balance_minor !== 0}
                 onClick={handleArchiveEdit}
                 title={editingAcct.balance_minor === 0 ? 'Archive this unused account' : 'Set balance to 0 and save first to archive'}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
               >
                 <Archive className="w-3.5 h-3.5" />
                 <span>Archive</span>
@@ -1369,128 +1377,156 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                 <button
                   type="button"
                   onClick={() => setEditingAcct(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                  className="px-4 min-h-11 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={editBusy}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  className="px-4 min-h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
                   {editBusy ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </ModalSheet>
 
       {/* Customize Wallet & "Pay From" Order Modal */}
-      {showReorder && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full sm:max-w-lg max-h-[85vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">Customize Wallet &amp; &quot;Pay From&quot; Order</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Drag or tap arrows to reorder. The top wallet becomes your default &quot;Pay From&quot; option in Quick Entry.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowReorder(false)}
-                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      <ModalSheet
+        open={showReorder}
+        onClose={() => {
+          setDragIdx(null);
+          setShowReorder(false);
+        }}
+        titleId="reorder-wallets-modal-title"
+        maxWidthClass="sm:max-w-lg"
+        panelClassName="flex flex-col max-h-[85vh]"
+      >
+        <div className="p-5 flex flex-col gap-4 overflow-hidden">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 id="reorder-wallets-modal-title" className="text-base font-bold text-slate-900 dark:text-white">Customize Wallet &amp; &quot;Pay From&quot; Order</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Drag handle or tap arrows to reorder. The top wallet becomes your default &quot;Pay From&quot; option in Quick Entry.
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDragIdx(null);
+                setShowReorder(false);
+              }}
+              aria-label="Close reorder modal"
+              className="min-h-11 min-w-11 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
 
-            <div className="overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-2xl">
-              {reorderIds.map((id, idx) => {
-                const a = accounts.find((x) => x.id === id);
-                if (!a) return null;
-                return (
-                  <div
-                    key={id}
-                    draggable
-                    onDragStart={() => setDragIdx(idx)}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      if (dragIdx !== null && dragIdx !== idx) {
-                        moveReorderItem(dragIdx, idx);
+          <div className="overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-2xl">
+            {reorderIds.map((id, idx) => {
+              const a = accounts.find((x) => x.id === id);
+              if (!a) return null;
+              return (
+                <div
+                  key={id}
+                  data-reorder-idx={idx}
+                  className={`px-3 py-2 flex items-center justify-between gap-2 bg-white dark:bg-slate-900 select-none ${
+                    dragIdx === idx ? 'opacity-70 bg-emerald-50/70 dark:bg-emerald-950/40' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      role="presentation"
+                      onPointerDown={(e) => {
+                        e.currentTarget.setPointerCapture(e.pointerId);
                         setDragIdx(idx);
-                      }
-                    }}
-                    onDragEnd={() => setDragIdx(null)}
-                    className={`px-3 py-2.5 flex items-center justify-between gap-2 bg-white dark:bg-slate-900 ${
-                      dragIdx === idx ? 'opacity-60 bg-emerald-50/60 dark:bg-emerald-950/40' : ''
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <GripVertical className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0 cursor-grab" />
-                      <span className="w-6 text-center text-[11px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
-                        #{idx + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{a.name}</div>
-                        <div className="text-[11px] text-slate-400 uppercase">
-                          {a.currency} &middot; {a.subtype} &middot;{' '}
-                          {formatMinor(a.account_type === 'liability' ? -a.base_balance_minor : a.base_balance_minor, ccy)}
-                        </div>
+                      }}
+                      onPointerMove={(e) => {
+                        if (dragIdx === null) return;
+                        const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-reorder-idx]');
+                        if (!hit) return;
+                        const targetIdx = Number(hit.dataset.reorderIdx);
+                        if (Number.isInteger(targetIdx) && targetIdx !== dragIdx) {
+                          moveReorderItem(dragIdx, targetIdx);
+                          setDragIdx(targetIdx);
+                        }
+                      }}
+                      onPointerUp={() => setDragIdx(null)}
+                      onPointerCancel={() => setDragIdx(null)}
+                      onLostPointerCapture={() => setDragIdx(null)}
+                      className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-grab active:cursor-grabbing touch-none shrink-0"
+                      title="Drag to reorder"
+                    >
+                      <GripVertical className="w-4 h-4" />
+                    </span>
+                    <span className="w-6 text-center text-[11px] font-bold tabular-nums text-slate-600 dark:text-slate-400">
+                      #{idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{a.name}</div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400 uppercase">
+                        {a.currency} &middot; {a.subtype} &middot;{' '}
+                        {formatMinor(a.account_type === 'liability' ? -a.base_balance_minor : a.base_balance_minor, ccy)}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => moveReorderItem(idx, idx - 1)}
-                        aria-label={`Move ${a.name} up`}
-                        className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        <ArrowUp className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === reorderIds.length - 1}
-                        onClick={() => moveReorderItem(idx, idx + 1)}
-                        aria-label={`Move ${a.name} down`}
-                        className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
                   </div>
-                );
-              })}
-            </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveReorderItem(idx, idx - 1)}
+                      aria-label={`Move ${a.name} up`}
+                      className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <ArrowUp className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === reorderIds.length - 1}
+                      onClick={() => moveReorderItem(idx, idx + 1)}
+                      aria-label={`Move ${a.name} down`}
+                      className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <ArrowDown className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
-            {reorderErr && (
-              <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-2.5 rounded-xl">
-                {reorderErr}
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setShowReorder(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={reorderBusy}
-                onClick={handleSaveOrder}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-              >
-                {reorderBusy ? 'Saving...' : 'Save Order'}
-              </button>
+          {reorderErr && (
+            <div role="alert" className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-2.5 rounded-xl">
+              {reorderErr}
             </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => {
+                setDragIdx(null);
+                setShowReorder(false);
+              }}
+              className="px-4 min-h-11 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={reorderBusy}
+              onClick={handleSaveOrder}
+              className="px-4 min-h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {reorderBusy ? 'Saving...' : 'Save Order'}
+            </button>
           </div>
         </div>
-      )}
+      </ModalSheet>
 
       {/* Bank Statement PDF & CSV Importer */}
       <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
@@ -1504,7 +1540,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
               Deterministic parsers for BCA CC, BCA Tahapan (+ Pokets &amp; USD Valas), CIMB Payroll, CIMB OCTO Pay, and CSV.
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer self-start sm:self-auto">
+          <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer self-start sm:self-auto">
             <Upload className="w-3.5 h-3.5" />
             <span>{importBusy ? 'Parsing...' : 'Upload PDF or CSV'}</span>
             <input type="file" accept=".pdf,.csv" onChange={handleFileChange} className="hidden" disabled={importBusy} />
@@ -1542,7 +1578,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
               <button
                 onClick={handleCommitImport}
                 disabled={importBusy}
-                className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 {importBusy ? 'Committing...' : 'Commit to Ledger'}
               </button>
@@ -1624,7 +1660,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
               value={familyName}
               onChange={(e) => setFamilyName(e.target.value)}
               placeholder="e.g. Rumah Tangga Kita"
-              className="w-full rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+              className="w-full rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
@@ -1632,17 +1668,17 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                 value={familyWeekly}
                 onChange={(e) => setFamilyWeekly(e.target.value)}
                 placeholder="Weekly cap (1.5jt)"
-                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
               />
               <input
                 type="text"
                 value={familyMonthly}
                 onChange={(e) => setFamilyMonthly(e.target.value)}
                 placeholder="Monthly cap (8jt)"
-                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
               />
             </div>
-            <button type="submit" className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+            <button type="submit" className="w-full py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer">
               Create Family Wallet
             </button>
           </form>
@@ -1655,7 +1691,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
               value={acceptToken}
               onChange={(e) => setAcceptToken(e.target.value)}
               placeholder="Paste invite link or token"
-              className="w-full rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+              className="w-full rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
             <button type="submit" className="w-full py-2 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white text-xs font-semibold cursor-pointer">
               Accept Invite
@@ -1675,7 +1711,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
                 placeholder="Optional email lock"
-                className="flex-1 rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+                className="flex-1 rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
               />
               <select
                 value={inviteRole}
@@ -1686,7 +1722,7 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                 <option value="viewer">Viewer (Read only)</option>
                 <option value="owner">Owner (Full admin)</option>
               </select>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+              <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer">
                 Generate Link
               </button>
             </div>
@@ -1751,17 +1787,17 @@ export function WalletsPage({ ledgers, activeLedger, accounts, onRefreshAll, onS
                 value={txAmount}
                 onChange={(e) => setTxAmount(e.target.value)}
                 placeholder="Amount (e.g. 5jt)"
-                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums"
+                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums"
               />
               <input
                 type="text"
                 value={txDesc}
                 onChange={(e) => setTxDesc(e.target.value)}
                 placeholder="Memo"
-                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+                className="rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
               />
             </div>
-            <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+            <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer">
               Record Dual-Ledger Contribution
             </button>
             {txMsg && <div className="text-xs text-emerald-700 dark:text-emerald-400">{txMsg}</div>}

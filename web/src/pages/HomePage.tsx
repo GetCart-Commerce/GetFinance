@@ -48,7 +48,7 @@ export function HomePage({
           {onRetry && (
             <button
               onClick={onRetry}
-              className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
             >
               Retry
             </button>
@@ -155,7 +155,7 @@ export function HomePage({
         </div>
 
         {/* 1-Tap Pre-Spend Guardrail CTA Card */}
-        <div className="rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white p-5 sm:p-6 flex flex-col justify-between shadow-sm">
+        <div className="rounded-3xl bg-gradient-to-br from-emerald-700 to-teal-800 text-white p-5 sm:p-6 flex flex-col justify-between shadow-sm">
           <div>
             <div className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center mb-3">
               <ShieldCheck className="w-5 h-5 text-white" />
@@ -192,7 +192,7 @@ export function HomePage({
           <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
             {formatMinor(summary.net_worth_minor, ccy, true)}
           </div>
-          <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.net_worth_minor, ccy)}</div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.net_worth_minor, ccy)}</div>
         </div>
 
         <button
@@ -200,14 +200,14 @@ export function HomePage({
           onClick={onGoWallets}
           className="text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-700 p-4 transition cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
             <span>Liquid Cash</span>
             <Landmark className="w-4 h-4 text-sky-600 dark:text-sky-400" />
           </div>
           <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
             {formatMinor(summary.liquid_cash_minor, ccy, true)}
           </div>
-          <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.liquid_cash_minor, ccy)}</div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.liquid_cash_minor, ccy)}</div>
         </button>
 
         <button
@@ -215,27 +215,27 @@ export function HomePage({
           onClick={onGoWallets}
           className="text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-violet-300 dark:hover:border-violet-700 p-4 transition cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
             <span>Investments</span>
             <TrendingUp className="w-4 h-4 text-violet-600 dark:text-violet-400" />
           </div>
           <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
             {formatMinor(summary.investment_assets_minor, ccy, true)}
           </div>
-          <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+          <div className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">
             Receivables: {formatMinor(summary.receivables_minor, ccy, true)}
           </div>
         </button>
 
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
             <span>CC &amp; Debt</span>
             <CreditCard className="w-4 h-4 text-rose-500 dark:text-rose-400" />
           </div>
           <div className={`text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 ${summary.total_liabilities_minor > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
             {formatMinor(summary.total_liabilities_minor, ccy, true)}
           </div>
-          <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.total_liabilities_minor, ccy)}</div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.total_liabilities_minor, ccy)}</div>
         </div>
       </div>
 

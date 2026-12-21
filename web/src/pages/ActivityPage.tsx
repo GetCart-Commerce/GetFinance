@@ -353,13 +353,13 @@ export function ActivityPage({
                     value={editMerchant}
                     onChange={(e) => setEditMerchant(e.target.value)}
                     placeholder="Merchant"
-                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
                   />
                   <input
                     value={editDesc}
                     onChange={(e) => setEditDesc(e.target.value)}
                     placeholder="Description"
-                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 sm:col-span-2"
+                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 sm:col-span-2"
                   />
                   {canEditLines(entry) && (
                     <input
@@ -367,7 +367,7 @@ export function ActivityPage({
                       value={editAmount}
                       onChange={(e) => setEditAmount(e.target.value)}
                       placeholder={`Amount (${ccy})`}
-                      className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums sm:col-span-2"
+                      className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums sm:col-span-2"
                     />
                   )}
                   {goals.length > 0 && (
@@ -397,7 +397,7 @@ export function ActivityPage({
                     type="button"
                     disabled={busyId === entry.id}
                     onClick={() => handleSaveEntry(entry)}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer"
                   >
                     {busyId === entry.id ? 'Saving...' : 'Save'}
                   </button>
@@ -454,7 +454,7 @@ export function ActivityPage({
             onClick={() => setShowFilters((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
               showFilters || activeFilterCount > 0
-                ? 'bg-emerald-600 text-white border-emerald-600'
+                ? 'bg-emerald-700 text-white border-emerald-700'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
@@ -473,7 +473,7 @@ export function ActivityPage({
             value={query}
             onChange={(e) => onChangeQuery(e.target.value)}
             placeholder="Search merchant or description..."
-            className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
         </div>
         <div className="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0">
@@ -510,7 +510,7 @@ export function ActivityPage({
               }}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer ${
                 groupBy === opt.key
-                  ? 'bg-emerald-600 text-white'
+                  ? 'bg-emerald-700 text-white'
                   : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
@@ -547,8 +547,9 @@ export function ActivityPage({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Account / Wallet</label>
+              <label htmlFor="act-filter-account" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Account / Wallet</label>
               <select
+                id="act-filter-account"
                 value={effectiveAccountId}
                 onChange={(e) => {
                   const v = e.target.value;
@@ -567,8 +568,9 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Category</label>
+              <label htmlFor="act-filter-category" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Category</label>
               <select
+                id="act-filter-category"
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
                 className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
@@ -583,8 +585,9 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Budget Status</label>
+              <label htmlFor="act-filter-budget" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Budget Status</label>
               <select
+                id="act-filter-budget"
                 value={budgetStatus}
                 onChange={(e) => setBudgetStatus(e.target.value as BudgetStatusFilter)}
                 className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
@@ -598,8 +601,9 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Source</label>
+              <label htmlFor="act-filter-source" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Source</label>
               <select
+                id="act-filter-source"
                 value={sourceFilter}
                 onChange={(e) => setSourceFilter(e.target.value)}
                 className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
@@ -615,28 +619,31 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Min Amount ({ccy})</label>
+              <label htmlFor="act-filter-min-amt" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Min Amount ({ccy})</label>
               <input
+                id="act-filter-min-amt"
                 value={minAmountInput}
                 onChange={(e) => setMinAmountInput(e.target.value)}
                 placeholder="e.g. 50k"
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Max Amount ({ccy})</label>
+              <label htmlFor="act-filter-max-amt" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Max Amount ({ccy})</label>
               <input
+                id="act-filter-max-amt"
                 value={maxAmountInput}
                 onChange={(e) => setMaxAmountInput(e.target.value)}
                 placeholder="e.g. 1jt"
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">From Date</label>
+              <label htmlFor="act-filter-from-date" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">From Date</label>
               <input
+                id="act-filter-from-date"
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
@@ -645,8 +652,9 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Sort By</label>
+              <label htmlFor="act-filter-sort" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Sort By</label>
               <select
+                id="act-filter-sort"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortByMode)}
                 className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
@@ -660,8 +668,9 @@ export function ActivityPage({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">To Date</label>
+              <label htmlFor="act-filter-to-date" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">To Date</label>
               <input
+                id="act-filter-to-date"
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
@@ -670,8 +679,9 @@ export function ActivityPage({
             </div>
             {goals.length > 0 && (
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Goal Bucket</label>
+                <label htmlFor="act-filter-goal" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Goal Bucket</label>
                 <select
+                  id="act-filter-goal"
                   value={goalFilter}
                   onChange={(e) => onChangeGoalFilter?.(e.target.value)}
                   className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
