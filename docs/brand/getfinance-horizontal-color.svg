@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1033 256" width="1033" height="256" role="img" aria-labelledby="title">
+  <title id="title">GetFinance horizontal logo</title>
+  <g id="symbol" transform="translate(116 128) scale(0.72) translate(-128 -128)">
+    <path fill="#047857" d="M 64 20 H 236 V 56 H 64 A 8 8 0 0 0 56 64 V 84 H 168 V 116 H 56 V 172 H 20 V 64 A 44 44 0 0 1 64 20 Z"/>
+    <path fill="#0F172A" d="M 192 236 H 20 V 200 H 192 A 8 8 0 0 0 200 192 V 172 H 88 V 140 H 200 V 84 H 236 V 192 A 44 44 0 0 1 192 236 Z"/>
+  </g>
+  <g id="wordmark">
+    <path fill="#0F172A" d="M 321.9 91.9 A 51 51 0 1 0 334.8 122.0 H 282.0 V 138.0 H 314.7 A 33 33 0 1 1 308.5 103.9 Z"/>
+    <path fill="#0F172A" fill-rule="evenodd" d="M 421.5 146.0 A 38 38 0 1 0 413.9 163.4 L 400.5 152.9 A 21 21 0 0 1 365.0 146.0 H 421.5 Z M 403.0 131.0 H 365.0 A 21 21 0 0 1 403.0 131.0 Z"/>
+    <path fill="#0F172A" d="M 442 84 H 459 V 104 H 476 V 119 H 459 V 152 A 9 9 0 0 0 468 161 H 476 V 176 H 465 A 23 23 0 0 1 442 153 V 119 H 430 V 104 H 442 Z"/>
+    <path fill="#0F172A" d="M 490 76 H 552 V 92 H 508 V 118 H 544 V 134 H 508 V 176 H 490 Z"/>
+    <path fill="#0F172A" d="M 564 104 H 581 V 176 H 564 Z"/>
+    <path fill="#0F172A" d="M 572.5 75 A 10.5 10.5 0 1 1 572.4 75 Z"/>
+    <path fill="#0F172A" d="M 595 104 H 611 V 114 A 26 26 0 0 1 635 102 A 24 24 0 0 1 659 128 V 176 H 642 V 131 A 12 12 0 0 0 630 118 A 14 14 0 0 0 612 132 V 176 H 595 Z"/>
+    <path fill="#0F172A" fill-rule="evenodd" d="M 711.0 102.0 A 38 38 0 1 1 710.9 102.0 Z M 711.0 119.0 A 21 21 0 1 0 711.1 119.0 Z"/>
+    <path fill="#0F172A" d="M 732.0 104 H 749.0 V 176 H 732.0 Z"/>
+    <path fill="#0F172A" d="M 763 104 H 779 V 114 A 26 26 0 0 1 803 102 A 24 24 0 0 1 827 128 V 176 H 810 V 131 A 12 12 0 0 0 798 118 A 14 14 0 0 0 780 132 V 176 H 763 Z"/>
+    <path fill="#0F172A" d="M 907.2 114.6 A 38 38 0 1 0 907.2 165.4 L 894.6 154.1 A 21 21 0 1 1 894.6 125.9 Z"/>
+    <path fill="#0F172A" fill-rule="evenodd" d="M 994.5 146.0 A 38 38 0 1 0 986.9 163.4 L 973.5 152.9 A 21 21 0 0 1 938.0 146.0 H 994.5 Z M 976.0 131.0 H 938.0 A 21 21 0 0 1 976.0 131.0 Z"/>
+  </g>
+</svg>

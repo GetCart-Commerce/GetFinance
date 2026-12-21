@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">GetFinance logo (small size)</title>
+  <g id="symbol">
+    <path fill="#047857" d="M 58 16 H 240 V 50 H 56 A 6 6 0 0 0 50 56 V 82 H 164 V 112 H 50 V 174 H 16 V 58 A 42 42 0 0 1 58 16 Z"/>
+    <path fill="#0F172A" d="M 198 240 H 16 V 206 H 200 A 6 6 0 0 0 206 200 V 174 H 92 V 144 H 206 V 82 H 240 V 198 A 42 42 0 0 1 198 240 Z"/>
+  </g>
+</svg>
