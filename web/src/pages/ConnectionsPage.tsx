@@ -179,7 +179,7 @@ export function ConnectionsPage({ activeLedger, onOpenAgent, onNotify }: Connect
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Connections</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-slate-400 text-pretty">
             Per-user integrations scoped to &ldquo;{activeLedger.name}&rdquo; with AES-256-GCM encrypted credentials.
           </p>
         </div>

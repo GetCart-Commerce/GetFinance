@@ -43,8 +43,8 @@ export function AuthPage({ pendingInviteToken, onAuthenticated }: AuthPageProps)
         <div className="text-center space-y-2">
           <img src="/icon.svg" alt="GetFinance" className="w-14 h-14 mx-auto rounded-2xl shadow-md" />
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">GetFinance</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Simple personal &amp; family double-entry finance with pre-spend guardrails.
+          <p className="text-sm text-slate-600 dark:text-slate-400 text-pretty">
+            Simple personal &amp; family double-entry finance with pre-spend&nbsp;guardrails.
           </p>
         </div>
 

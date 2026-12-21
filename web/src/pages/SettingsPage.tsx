@@ -157,7 +157,7 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
       <div className="flex items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Settings &amp; External AI</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-slate-400 text-pretty">
             Signed in as {user.name} ({user.email})
           </p>
         </div>
