@@ -115,21 +115,27 @@ export function HomePage({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Weekly Allowance & Monthly Cap Card */}
         <div className="lg:col-span-2 rounded-3xl bg-slate-900 dark:bg-slate-900 text-white p-5 sm:p-6 shadow-sm border border-slate-800 relative overflow-hidden">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="text-xs font-medium uppercase tracking-wider text-slate-400">Weekly Safe-to-Spend Left</div>
-              <div className={`text-3xl sm:text-4xl font-extrabold tabular-nums mt-1 ${summary.weekly_remaining_minor < 0 ? 'text-rose-400' : 'text-white'}`}>
-                {formatMinor(summary.weekly_remaining_minor, ccy)}
-              </div>
-              <div className="text-xs text-slate-400 mt-1 tabular-nums">
-                Spent {formatMinor(summary.weekly_spent_minor, ccy)} of {formatMinor(summary.ledger.weekly_allowance_minor, ccy)} weekly cap
-              </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-medium uppercase tracking-wider text-slate-400">
+              Weekly Safe-to-Spend Left
             </div>
-            <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums ${
-              summary.weekly_remaining_minor < 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'
-            }`}>
+            <span
+              className={`inline-flex items-center shrink-0 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums ring-1 ring-inset ${
+                summary.weekly_remaining_minor < 0
+                  ? 'bg-rose-500/15 text-rose-300 ring-rose-500/30'
+                  : weeklyPct >= 80
+                    ? 'bg-amber-500/15 text-amber-300 ring-amber-500/30'
+                    : 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30'
+              }`}
+            >
               {weeklyPct}% used
             </span>
+          </div>
+          <div className={`text-3xl sm:text-4xl font-extrabold tabular-nums mt-2 ${summary.weekly_remaining_minor < 0 ? 'text-rose-400' : 'text-white'}`}>
+            {formatMinor(summary.weekly_remaining_minor, ccy)}
+          </div>
+          <div className="text-xs text-slate-400 mt-1 tabular-nums">
+            Spent {formatMinor(summary.weekly_spent_minor, ccy)} of {formatMinor(summary.ledger.weekly_allowance_minor, ccy)} weekly cap
           </div>
 
           <div className="mt-4 h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
@@ -137,9 +143,9 @@ export function HomePage({
           </div>
 
           <div className="mt-5 pt-4 border-t border-slate-800">
-            <div className="flex items-center justify-between text-xs mb-1.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs mb-1.5">
               <span className="text-slate-400">Monthly Expense Cap ({month})</span>
-              <span className="font-semibold tabular-nums">
+              <span className="font-semibold tabular-nums whitespace-nowrap">
                 {formatMinor(summary.monthly_expense_minor, ccy)} / {formatMinor(summary.ledger.monthly_expense_cap_minor, ccy)}
               </span>
             </div>
