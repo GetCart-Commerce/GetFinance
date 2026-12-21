@@ -26,6 +26,8 @@ import {
   type GroupByMode,
   type SortByMode,
 } from '../lib/activityFilter';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Button, Card } from '../components/ui';
 
 interface ActivityPageProps {
   ledger: Ledger;
@@ -90,6 +92,7 @@ export function ActivityPage({
   const [editGoalId, setEditGoalId] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState('');
+  const [pendingDeleteEntry, setPendingDeleteEntry] = useState<JournalEntry | null>(null);
 
   // Advanced filter & grouping state
   const [groupBy, setGroupBy] = useState<GroupByMode>('none');
@@ -211,14 +214,20 @@ export function ActivityPage({
     }
   };
 
-  const handleDeleteEntry = async (entry: JournalEntry) => {
-    if (!window.confirm(`Delete "${entry.merchant || entry.description}" (${entry.tx_date})?`)) return;
+  const handleDeleteEntry = (entry: JournalEntry) => {
+    setPendingDeleteEntry(entry);
+  };
+
+  const confirmDeleteEntry = async () => {
+    if (!pendingDeleteEntry) return;
+    const entry = pendingDeleteEntry;
     setBusyId(entry.id);
     setErrMsg('');
     try {
       await api.deleteEntry(ledger.id, entry.id);
       if (expandedId === entry.id) setExpandedId(null);
       if (editId === entry.id) setEditId(null);
+      setPendingDeleteEntry(null);
       onRefreshAll?.();
     } catch (err) {
       setErrMsg(err instanceof Error ? err.message : 'Failed to delete entry');
@@ -247,6 +256,7 @@ export function ActivityPage({
       <div key={entry.id} className="p-4">
         <button
           type="button"
+          aria-expanded={expanded}
           onClick={() => setExpandedId(expanded ? null : entry.id)}
           className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
         >
@@ -314,28 +324,28 @@ export function ActivityPage({
         {expanded && (
           <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                 Account Flow (Source: {entry.source})
               </div>
               {ledger.role !== 'viewer' && !isEditing && (
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="neutral"
+                    size="sm"
                     onClick={() => (onEditEntry ? onEditEntry(entry) : startEdit(entry))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                   >
                     <Pencil className="w-3 h-3" />
                     <span>Edit</span>
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
                     disabled={busyId === entry.id}
                     onClick={() => handleDeleteEntry(entry)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
                     <span>Delete</span>
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -353,13 +363,13 @@ export function ActivityPage({
                     value={editMerchant}
                     onChange={(e) => setEditMerchant(e.target.value)}
                     placeholder="Merchant"
-                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
                   />
                   <input
                     value={editDesc}
                     onChange={(e) => setEditDesc(e.target.value)}
                     placeholder="Description"
-                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 sm:col-span-2"
+                    className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 sm:col-span-2"
                   />
                   {canEditLines(entry) && (
                     <input
@@ -367,7 +377,7 @@ export function ActivityPage({
                       value={editAmount}
                       onChange={(e) => setEditAmount(e.target.value)}
                       placeholder={`Amount (${ccy})`}
-                      className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums sm:col-span-2"
+                      className="rounded-xl px-2.5 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums sm:col-span-2"
                     />
                   )}
                   {goals.length > 0 && (
@@ -386,21 +396,21 @@ export function ActivityPage({
                   )}
                 </div>
                 <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="neutral"
+                    size="sm"
                     onClick={() => setEditId(null)}
-                    className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
                   >
                     Cancel
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
                     disabled={busyId === entry.id}
                     onClick={() => handleSaveEntry(entry)}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
                   >
                     {busyId === entry.id ? 'Saving...' : 'Save'}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -410,13 +420,13 @@ export function ActivityPage({
                 <div key={line.id} className="flex items-center justify-between gap-2 tabular-nums">
                   <div>
                     <span className="font-medium text-slate-800 dark:text-slate-200">{line.account_name}</span>
-                    <span className="ml-1.5 text-[10px] uppercase text-slate-400">{line.account_type}</span>
+                    <span className="ml-1.5 text-[10px] uppercase text-muted">{line.account_type}</span>
                   </div>
                   <div className={line.amount_minor >= 0 ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'}>
                     {line.amount_minor >= 0 ? '+ ' : '- '}
                     {formatMinor(Math.abs(line.amount_minor), line.currency)}
                     {line.currency !== ccy && (
-                      <span className="text-slate-400 font-normal ml-1">
+                      <span className="text-muted font-normal ml-1">
                         ({formatMinor(Math.abs(line.base_amount_minor), ccy)})
                       </span>
                     )}
@@ -438,23 +448,25 @@ export function ActivityPage({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Activity</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-slate-400 text-pretty">
             Filter, group by category &amp; budget or account, and edit entries inline
           </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <input
             type="month"
+            aria-label="Select month"
             value={month}
             onChange={(e) => onChangeMonth(e.target.value)}
             className="rounded-xl px-3 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 tabular-nums"
           />
           <button
             type="button"
+            aria-expanded={showFilters}
             onClick={() => setShowFilters((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
               showFilters || activeFilterCount > 0
-                ? 'bg-emerald-600 text-white border-emerald-600'
+                ? 'bg-emerald-700 text-white border-emerald-700'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
@@ -470,10 +482,11 @@ export function ActivityPage({
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
+            aria-label="Search merchant or description"
             value={query}
             onChange={(e) => onChangeQuery(e.target.value)}
             placeholder="Search merchant or description..."
-            className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
         </div>
         <div className="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0">
@@ -510,7 +523,7 @@ export function ActivityPage({
               }}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer ${
                 groupBy === opt.key
-                  ? 'bg-emerald-600 text-white'
+                  ? 'bg-emerald-700 text-white'
                   : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
@@ -531,7 +544,7 @@ export function ActivityPage({
 
       {/* Collapsible Advanced Filters Panel */}
       {showFilters && (
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3 text-xs">
+        <Card className="p-4 space-y-3 text-xs">
           <div className="flex items-center justify-between">
             <span className="font-bold text-slate-800 dark:text-slate-100">Advanced Filters</span>
             {activeFilterCount > 0 && (
@@ -547,8 +560,9 @@ export function ActivityPage({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Account / Wallet</label>
+              <label htmlFor="act-filter-account" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Account / Wallet</label>
               <select
+                id="act-filter-account"
                 value={effectiveAccountId}
                 onChange={(e) => {
                   const v = e.target.value;
@@ -567,8 +581,9 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Category</label>
+              <label htmlFor="act-filter-category" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Category</label>
               <select
+                id="act-filter-category"
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
                 className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
@@ -583,8 +598,9 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Budget Status</label>
+              <label htmlFor="act-filter-budget" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Budget Status</label>
               <select
+                id="act-filter-budget"
                 value={budgetStatus}
                 onChange={(e) => setBudgetStatus(e.target.value as BudgetStatusFilter)}
                 className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
@@ -598,8 +614,9 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Source</label>
+              <label htmlFor="act-filter-source" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Source</label>
               <select
+                id="act-filter-source"
                 value={sourceFilter}
                 onChange={(e) => setSourceFilter(e.target.value)}
                 className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
@@ -615,28 +632,31 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Min Amount ({ccy})</label>
+              <label htmlFor="act-filter-min-amt" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Min Amount ({ccy})</label>
               <input
+                id="act-filter-min-amt"
                 value={minAmountInput}
                 onChange={(e) => setMinAmountInput(e.target.value)}
                 placeholder="e.g. 50k"
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Max Amount ({ccy})</label>
+              <label htmlFor="act-filter-max-amt" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Max Amount ({ccy})</label>
               <input
+                id="act-filter-max-amt"
                 value={maxAmountInput}
                 onChange={(e) => setMaxAmountInput(e.target.value)}
                 placeholder="e.g. 1jt"
-                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">From Date</label>
+              <label htmlFor="act-filter-from-date" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">From Date</label>
               <input
+                id="act-filter-from-date"
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
@@ -645,8 +665,9 @@ export function ActivityPage({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Sort By</label>
+              <label htmlFor="act-filter-sort" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Sort By</label>
               <select
+                id="act-filter-sort"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortByMode)}
                 className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
@@ -660,8 +681,9 @@ export function ActivityPage({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">To Date</label>
+              <label htmlFor="act-filter-to-date" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">To Date</label>
               <input
+                id="act-filter-to-date"
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
@@ -670,8 +692,9 @@ export function ActivityPage({
             </div>
             {goals.length > 0 && (
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Goal Bucket</label>
+                <label htmlFor="act-filter-goal" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Goal Bucket</label>
                 <select
+                  id="act-filter-goal"
                   value={goalFilter}
                   onChange={(e) => onChangeGoalFilter?.(e.target.value)}
                   className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
@@ -686,7 +709,7 @@ export function ActivityPage({
               </div>
             )}
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Active Filter Chips */}
@@ -803,9 +826,9 @@ export function ActivityPage({
 
       {/* Entries List (Flat or Grouped) */}
       {filteredEntries.length === 0 ? (
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+        <Card className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
           No matching entries for {month}.
-        </div>
+        </Card>
       ) : groupBy === 'none' ? (
         <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
           {filteredEntries.map(renderEntryRow)}
@@ -829,6 +852,7 @@ export function ActivityPage({
               >
                 <button
                   type="button"
+                  aria-expanded={!collapsed}
                   onClick={() => setCollapsedGroups((prev) => ({ ...prev, [grp.key]: !collapsed }))}
                   className="w-full px-5 py-3.5 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition cursor-pointer space-y-2"
                 >
@@ -841,7 +865,7 @@ export function ActivityPage({
                         </span>
                       </div>
                       {grp.sublabel && (
-                        <div className="text-[11px] text-slate-400 mt-0.5">{grp.sublabel}</div>
+                        <div className="text-xs text-muted mt-0.5">{grp.sublabel}</div>
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0 tabular-nums">
@@ -850,7 +874,7 @@ export function ActivityPage({
                           {formatMinor(grp.totalMinor, ccy)}
                         </div>
                         {hasBudget && (
-                          <div className={`text-[11px] font-semibold ${overBudget ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'}`}>
+                          <div className={`text-xs font-semibold ${overBudget ? 'text-rose-600 dark:text-rose-400' : 'text-muted'}`}>
                             {overBudget
                               ? `Over by ${formatMinor(Math.abs(remMinor), ccy)}`
                               : `${formatMinor(remMinor, ccy)} left of ${formatMinor(grp.budgetMinor || 0, ccy)}`}
@@ -867,9 +891,9 @@ export function ActivityPage({
                   {hasBudget && (
                     <div className="space-y-1">
                       <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${barWidth}%` }} />
+                        <div className={`h-full rounded-full transition-[width] duration-300 ease-out ${barColor}`} style={{ width: `${barWidth}%` }} />
                       </div>
-                      <div className="flex justify-between text-[10px] text-slate-400 tabular-nums">
+                      <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400 tabular-nums">
                         <span>{pct}% of monthly budget</span>
                         <span>Cap: {formatMinor(grp.budgetMinor || 0, ccy)}</span>
                       </div>
@@ -886,6 +910,20 @@ export function ActivityPage({
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteEntry)}
+        title="Delete Entry"
+        description={
+          pendingDeleteEntry
+            ? `Delete "${pendingDeleteEntry.merchant || pendingDeleteEntry.description}" (${pendingDeleteEntry.tx_date})? This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Entry"
+        busy={Boolean(pendingDeleteEntry && busyId === pendingDeleteEntry.id)}
+        onConfirm={confirmDeleteEntry}
+        onCancel={() => setPendingDeleteEntry(null)}
+      />
     </div>
   );
 }

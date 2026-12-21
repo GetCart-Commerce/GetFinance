@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Target, TrendingUp, Home, Save, CheckCircle2, XCircle, Plus, Pencil, Trash2, X, ChevronRight } from 'lucide-react';
 import { api, type Account, type Goal, type GoalsOverview, type Ledger, type PlannerProfile } from '../lib/api';
 import { formatMinor, parseHumanAmountToMinor } from '../lib/format';
+import { ModalSheet } from '../components/ModalSheet';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface GoalsPageProps {
   ledger: Ledger;
@@ -32,6 +34,8 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const [error, setError] = useState('');
+  const [pendingDeleteGoal, setPendingDeleteGoal] = useState<Goal | null>(null);
+  const [deletingGoal, setDeletingGoal] = useState(false);
 
   // Goal create/edit modal state
   const [goalModalOpen, setGoalModalOpen] = useState(false);
@@ -138,14 +142,22 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
     }
   };
 
-  const handleDeleteGoal = async (g: Goal) => {
-    if (!window.confirm(`Delete goal "${g.name}"?`)) return;
+  const handleDeleteGoal = (g: Goal) => {
+    setPendingDeleteGoal(g);
+  };
+
+  const confirmDeleteGoal = async () => {
+    if (!pendingDeleteGoal) return;
+    setDeletingGoal(true);
     setError('');
     try {
-      await api.deleteGoal(ledger.id, g.id);
+      await api.deleteGoal(ledger.id, pendingDeleteGoal.id);
+      setPendingDeleteGoal(null);
       onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete goal');
+    } finally {
+      setDeletingGoal(false);
     }
   };
 
@@ -170,7 +182,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
       <div className="flex items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Goals &amp; Parallel Wealth</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-slate-400 text-pretty">
             Goal buckets linked to live ledger balances, salary growth scenarios, and 35% DSR KPR stress test
           </p>
         </div>
@@ -178,7 +190,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
           <button
             type="button"
             onClick={openNewGoal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-700 text-white text-xs font-semibold shrink-0 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Goal</span>
@@ -196,83 +208,80 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
           return (
             <div
               key={g.id}
-              onClick={() => onSelectGoal?.(g.id)}
-              className={`rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between transition ${
-                onSelectGoal ? 'cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700' : ''
-              }`}
+              className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between transition"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                      <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
                         {g.risk_tier} &middot; {(g.expected_yield_bps / 100).toFixed(1)}% p.a.
                       </span>
                       {g.target_date && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 tabular-nums">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 tabular-nums">
                           Target {g.target_date}
                         </span>
                       )}
                     </div>
                     <h2 className="text-base font-bold text-slate-900 dark:text-white mt-2">{g.name}</h2>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-sm font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">{pct}%</span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span className="text-sm font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400 mr-1">{pct}%</span>
                     {ledger.role !== 'viewer' && (
                       <>
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditGoal(g);
-                          }}
+                          onClick={() => openEditGoal(g)}
+                          aria-label={`Edit goal ${g.name}`}
                           title="Edit goal"
-                          className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                          className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 cursor-pointer"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <Pencil className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteGoal(g);
-                          }}
+                          onClick={() => handleDeleteGoal(g)}
+                          aria-label={`Delete goal ${g.name}`}
                           title="Delete goal"
-                          className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 cursor-pointer"
+                          className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-400 cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </>
                     )}
                   </div>
                 </div>
-                {g.vehicle_note && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{g.vehicle_note}</p>}
+                {g.vehicle_note && <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{g.vehicle_note}</p>}
                 {linkedName && (
-                  <p className="text-[11px] text-slate-400 mt-1">Linked: {linkedName}</p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">Linked: {linkedName}</p>
                 )}
               </div>
 
               <div className="mt-4 space-y-2">
                 <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+                  <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} />
                 </div>
                 <div className="flex items-center justify-between text-xs tabular-nums">
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
                     Funded: {formatMinor(g.funded_minor, ccy, true)}
                   </span>
-                  <span className="text-slate-500 dark:text-slate-400">
+                  <span className="text-slate-600 dark:text-slate-400">
                     Target: {formatMinor(g.target_minor, ccy, true)}
                   </span>
                 </div>
                 {onSelectGoal && (
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                  <button
+                    type="button"
+                    onClick={() => onSelectGoal(g.id)}
+                    className="w-full pt-2.5 pb-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-lg cursor-pointer"
+                  >
                     <span>
                       {(g.tagged_entries_count ?? 0) > 0
                         ? `${g.tagged_entries_count} ${g.tagged_entries_count === 1 ? 'transaction' : 'transactions'}`
                         : 'View transactions'}
                     </span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </div>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 )}
               </div>
             </div>
@@ -281,166 +290,175 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
       </div>
 
       {/* Add / Edit Goal Modal */}
-      {goalModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <form
-            onSubmit={handleSaveGoal}
-            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl max-h-[92vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                {editingGoalId ? 'Edit Goal' : 'New Goal'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setGoalModalOpen(false)}
-                className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      <ModalSheet
+        open={goalModalOpen}
+        onClose={() => setGoalModalOpen(false)}
+        titleId="goal-modal-title"
+        maxWidthClass="sm:max-w-md"
+      >
+        <form onSubmit={handleSaveGoal} className="p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 id="goal-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
+              {editingGoalId ? 'Edit Goal' : 'New Goal'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setGoalModalOpen(false)}
+              aria-label="Close goal modal"
+              className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="space-y-3 text-xs">
+            <div>
+              <label htmlFor="goal-name" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Goal Name</label>
+              <input
+                id="goal-name"
+                required
+                value={goalName}
+                onChange={(e) => setGoalName(e.target.value)}
+                placeholder="e.g. Emergency Fund or Japan Trip"
+                className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 text-sm"
+              />
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Goal Name</label>
-                <input
-                  required
-                  value={goalName}
-                  onChange={(e) => setGoalName(e.target.value)}
-                  placeholder="e.g. Emergency Fund or Japan Trip"
-                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Target Amount ({ccy})
-                  </label>
-                  <input
-                    required
-                    inputMode="decimal"
-                    value={goalTarget}
-                    onChange={(e) => setGoalTarget(e.target.value)}
-                    placeholder="e.g. 50jt or 25000000"
-                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 text-sm font-bold tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Target Date (optional)
-                  </label>
-                  <input
-                    type="date"
-                    value={goalTargetDate}
-                    onChange={(e) => setGoalTargetDate(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Priority / Bucket
-                  </label>
-                  <select
-                    value={goalBucket}
-                    onChange={(e) => setGoalBucket(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
-                  >
-                    {BUCKET_OPTIONS.map((b) => (
-                      <option key={b.value} value={b.value}>{b.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Risk Tier
-                  </label>
-                  <select
-                    value={goalRisk}
-                    onChange={(e) => setGoalRisk(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
-                  >
-                    {RISK_OPTIONS.map((r) => (
-                      <option key={r.value} value={r.value}>{r.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Linked Account
-                  </label>
-                  <select
-                    value={goalLinkedAcctId}
-                    onChange={(e) => setGoalLinkedAcctId(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
-                  >
-                    <option value="">None (manual tracking)</option>
-                    {assetAccounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name} ({formatMinor(a.base_balance_minor, ccy, true)})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Expected Yield (% p.a.)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    value={goalYieldPct}
-                    onChange={(e) => setGoalYieldPct(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 text-sm tabular-nums"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  Vehicle / Note (optional)
+                <label htmlFor="goal-target" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Target Amount ({ccy})
                 </label>
                 <input
-                  value={goalVehicle}
-                  onChange={(e) => setGoalVehicle(e.target.value)}
-                  placeholder="e.g. RDPU / SBN / High-yield savings"
-                  className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700"
+                  id="goal-target"
+                  required
+                  inputMode="decimal"
+                  value={goalTarget}
+                  onChange={(e) => setGoalTarget(e.target.value)}
+                  placeholder="e.g. 50jt or 25000000"
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 text-sm font-bold tabular-nums"
+                />
+              </div>
+              <div>
+                <label htmlFor="goal-target-date" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Target Date (optional)
+                </label>
+                <input
+                  id="goal-target-date"
+                  type="date"
+                  value={goalTargetDate}
+                  onChange={(e) => setGoalTargetDate(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
                 />
               </div>
             </div>
 
-            {goalErr && (
-              <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-2.5 rounded-xl">
-                {goalErr}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="goal-bucket" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Priority / Bucket
+                </label>
+                <select
+                  id="goal-bucket"
+                  value={goalBucket}
+                  onChange={(e) => setGoalBucket(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
+                >
+                  {BUCKET_OPTIONS.map((b) => (
+                    <option key={b.value} value={b.value}>{b.label}</option>
+                  ))}
+                </select>
               </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setGoalModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={goalBusy}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-              >
-                {goalBusy ? 'Saving...' : editingGoalId ? 'Save Goal' : 'Create Goal'}
-              </button>
+              <div>
+                <label htmlFor="goal-risk" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Risk Tier
+                </label>
+                <select
+                  id="goal-risk"
+                  value={goalRisk}
+                  onChange={(e) => setGoalRisk(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
+                >
+                  {RISK_OPTIONS.map((r) => (
+                    <option key={r.value} value={r.value}>{r.label}</option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </form>
-        </div>
-      )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="goal-linked-account" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Linked Account
+                </label>
+                <select
+                  id="goal-linked-account"
+                  value={goalLinkedAcctId}
+                  onChange={(e) => setGoalLinkedAcctId(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm"
+                >
+                  <option value="">None (manual tracking)</option>
+                  {assetAccounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({formatMinor(a.base_balance_minor, ccy, true)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="goal-yield" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Expected Yield (% p.a.)
+                </label>
+                <input
+                  id="goal-yield"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  value={goalYieldPct}
+                  onChange={(e) => setGoalYieldPct(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2.5 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 text-sm tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="goal-vehicle" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Vehicle / Note (optional)
+              </label>
+              <input
+                id="goal-vehicle"
+                value={goalVehicle}
+                onChange={(e) => setGoalVehicle(e.target.value)}
+                placeholder="e.g. RDPU / SBN / High-yield savings"
+                className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
+              />
+            </div>
+          </div>
+
+          {goalErr && (
+            <div role="alert" className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-2.5 rounded-xl">
+              {goalErr}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setGoalModalOpen(false)}
+              className="px-4 min-h-11 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={goalBusy}
+              className="px-4 min-h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {goalBusy ? 'Saving...' : editingGoalId ? 'Save Goal' : 'Create Goal'}
+            </button>
+          </div>
+        </form>
+      </ModalSheet>
 
       {/* Interactive Salary Growth & Split Planner */}
       <form
@@ -456,7 +474,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{saving ? 'Saving...' : 'Recalculate'}</span>
@@ -466,53 +484,59 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Current Salary (IDR/mo)</label>
+            <label htmlFor="planner-current-salary" className="block text-slate-600 dark:text-slate-400 mb-1">Current Salary (IDR/mo)</label>
             <input
+              id="planner-current-salary"
               type="number"
               value={toMajor(form.current_salary_minor)}
               onChange={(e) => setForm({ ...form, current_salary_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Target Salary (IDR/mo)</label>
+            <label htmlFor="planner-target-salary" className="block text-slate-600 dark:text-slate-400 mb-1">Target Salary (IDR/mo)</label>
             <input
+              id="planner-target-salary"
               type="number"
               value={toMajor(form.target_salary_minor)}
               onChange={(e) => setForm({ ...form, target_salary_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Side Income (IDR/mo)</label>
+            <label htmlFor="planner-side-income" className="block text-slate-600 dark:text-slate-400 mb-1">Side Income (IDR/mo)</label>
             <input
+              id="planner-side-income"
               type="number"
               value={toMajor(form.side_income_minor)}
               onChange={(e) => setForm({ ...form, side_income_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Partner Income (IDR/mo)</label>
+            <label htmlFor="planner-partner-income" className="block text-slate-600 dark:text-slate-400 mb-1">Partner Income (IDR/mo)</label>
             <input
+              id="planner-partner-income"
               type="number"
               value={toMajor(form.partner_income_minor)}
               onChange={(e) => setForm({ ...form, partner_income_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Monthly Expense Cap</label>
+            <label htmlFor="planner-expense-cap" className="block text-slate-600 dark:text-slate-400 mb-1">Monthly Expense Cap</label>
             <input
+              id="planner-expense-cap"
               type="number"
               value={toMajor(form.expense_cap_minor)}
               onChange={(e) => setForm({ ...form, expense_cap_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Goals Split (%)</label>
+            <label htmlFor="planner-goal-split" className="block text-slate-600 dark:text-slate-400 mb-1">Goals Split (%)</label>
             <input
+              id="planner-goal-split"
               type="number"
               min={10}
               max={95}
@@ -521,31 +545,33 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
                 const g = Math.min(95, Math.max(10, Number(e.target.value) || 70));
                 setForm({ ...form, goal_split_pct: g, parallel_split_pct: 100 - g });
               }}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">House Price Target</label>
+            <label htmlFor="planner-house-price" className="block text-slate-600 dark:text-slate-400 mb-1">House Price Target</label>
             <input
+              id="planner-house-price"
               type="number"
               value={toMajor(form.house_price_minor)}
               onChange={(e) => setForm({ ...form, house_price_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
           <div>
-            <label className="block text-slate-500 dark:text-slate-400 mb-1">Wedding Target</label>
+            <label htmlFor="planner-wedding-target" className="block text-slate-600 dark:text-slate-400 mb-1">Wedding Target</label>
             <input
+              id="planner-wedding-target"
               type="number"
               value={toMajor(form.wedding_target_minor)}
               onChange={(e) => setForm({ ...form, wedding_target_minor: toMinor(e.target.value) })}
-              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
+              className="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 tabular-nums font-semibold"
             />
           </div>
         </div>
 
-        {savedMsg && <div className="text-xs text-emerald-700 dark:text-emerald-400">{savedMsg}</div>}
-        {error && <div className="text-xs text-rose-600 dark:text-rose-400">{error}</div>}
+        {savedMsg && <div role="status" className="text-xs text-emerald-700 dark:text-emerald-400">{savedMsg}</div>}
+        {error && <div role="alert" className="text-xs text-rose-600 dark:text-rose-400">{error}</div>}
       </form>
 
       {/* 4 Income & Parallel Investing Scenarios */}
@@ -644,6 +670,15 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
           </table>
         </div>
       </div>
+      <ConfirmDialog
+        open={Boolean(pendingDeleteGoal)}
+        title="Delete Goal"
+        description={pendingDeleteGoal ? `Delete goal "${pendingDeleteGoal.name}"? Linked transactions will remain in your ledger.` : ''}
+        confirmLabel="Delete Goal"
+        busy={deletingGoal}
+        onConfirm={confirmDeleteGoal}
+        onCancel={() => setPendingDeleteGoal(null)}
+      />
     </div>
   );
 }

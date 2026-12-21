@@ -95,7 +95,7 @@ export function Layout({
       const target = e.target as HTMLElement | null;
       const inField =
         target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
-      if (inField || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (inField || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('[role="dialog"]')) return;
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         onOpenQuickAdd();
@@ -141,9 +141,10 @@ export function Layout({
             </div>
           </div>
           <button
+            type="button"
             onClick={onToggleDark}
             aria-label="Toggle color theme"
-            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 dark:text-slate-400 transition"
+            className="min-h-10 min-w-10 flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 dark:text-slate-400 transition cursor-pointer"
           >
             {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
@@ -151,7 +152,7 @@ export function Layout({
 
         {/* Ledger Switcher in Sidebar */}
         <div className="p-3 border-b border-slate-100 dark:border-slate-800/80">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-2 mb-1.5">Active Ledger</div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted px-2 mb-1.5">Active Ledger</div>
           <div className="space-y-1">
             {ledgers.map((l) => {
               const selected = l.id === activeLedger.id;
@@ -182,7 +183,7 @@ export function Layout({
         <div className="p-3 space-y-2">
           <button
             onClick={onOpenQuickAdd}
-            className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Quick Entry</span>
@@ -199,13 +200,15 @@ export function Layout({
         </div>
 
         {/* Desktop Nav Links */}
-        <nav className="flex-1 px-3 py-2 space-y-1">
+        <nav aria-label="Primary navigation" className="flex-1 px-3 py-2 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.key;
             return (
               <button
                 key={item.key}
+                type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => onSelectTab(item.key)}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
                   active
@@ -219,6 +222,8 @@ export function Layout({
             );
           })}
           <button
+            type="button"
+            aria-current={activeTab === 'agent' ? 'page' : undefined}
             onClick={() => onSelectTab('agent')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
               activeTab === 'agent'
@@ -230,6 +235,8 @@ export function Layout({
             <span>AI Agent</span>
           </button>
           <button
+            type="button"
+            aria-current={activeTab === 'connections' ? 'page' : undefined}
             onClick={() => onSelectTab('connections')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
               activeTab === 'connections'
@@ -241,6 +248,8 @@ export function Layout({
             <span>Connections</span>
           </button>
           <button
+            type="button"
+            aria-current={activeTab === 'settings' ? 'page' : undefined}
             onClick={() => onSelectTab('settings')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
               activeTab === 'settings'
@@ -267,8 +276,11 @@ export function Layout({
             {/* Mobile Ledger Switcher Pill */}
             <div className="relative md:hidden">
               <button
+                type="button"
+                aria-expanded={ledgerMenuOpen}
+                aria-haspopup="menu"
                 onClick={() => setLedgerMenuOpen((v) => !v)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 active:scale-[0.98] transition"
+                className="flex items-center gap-2 px-3 min-h-11 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 active:scale-[0.98] transition cursor-pointer"
               >
                 {activeLedger.kind === 'family' ? (
                   <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -333,38 +345,45 @@ export function Layout({
                 </button>
               )}
               <button
+                type="button"
                 onClick={onToggleDark}
                 aria-label="Toggle color theme"
-                className="md:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="md:hidden min-h-11 min-w-11 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
               <button
+                type="button"
                 onClick={() => onSelectTab('agent')}
                 aria-label="AI Agent"
-                className={`md:hidden p-2 rounded-xl transition ${
+                aria-current={activeTab === 'agent' ? 'page' : undefined}
+                className={`md:hidden min-h-11 min-w-11 flex items-center justify-center rounded-xl transition cursor-pointer ${
                   activeTab === 'agent'
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <Bot className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={() => onSelectTab('connections')}
                 aria-label="Connections"
-                className={`md:hidden p-2 rounded-xl transition ${
+                aria-current={activeTab === 'connections' ? 'page' : undefined}
+                className={`md:hidden min-h-11 min-w-11 flex items-center justify-center rounded-xl transition cursor-pointer ${
                   activeTab === 'connections'
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <Plug className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={() => onSelectTab('settings')}
                 aria-label="Settings and AI"
-                className={`md:hidden p-2 rounded-xl transition ${
+                aria-current={activeTab === 'settings' ? 'page' : undefined}
+                className={`md:hidden min-h-11 min-w-11 flex items-center justify-center rounded-xl transition cursor-pointer ${
                   activeTab === 'settings'
                     ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -378,7 +397,7 @@ export function Layout({
 
         {/* Optional PWA Install Banner */}
         {showInstallHint && (
-          <div className="bg-emerald-600 text-white px-4 py-2.5 text-xs sm:text-sm">
+          <div className="bg-emerald-700 text-white px-4 py-2 text-xs sm:text-sm">
             <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Download className="w-4 h-4 shrink-0" />
@@ -391,13 +410,19 @@ export function Layout({
               <div className="flex items-center gap-2 shrink-0">
                 {installPrompt && (
                   <button
+                    type="button"
                     onClick={handleInstall}
-                    className="px-3 py-1 rounded-lg bg-white text-emerald-700 font-semibold text-xs hover:bg-emerald-50"
+                    className="px-3 min-h-11 rounded-lg bg-white text-emerald-800 font-semibold text-xs hover:bg-emerald-50 cursor-pointer"
                   >
                     Install
                   </button>
                 )}
-                <button onClick={dismissInstall} aria-label="Dismiss install hint" className="p-1 hover:bg-emerald-700 rounded">
+                <button
+                  type="button"
+                  onClick={dismissInstall}
+                  aria-label="Dismiss install hint"
+                  className="min-h-11 min-w-11 flex items-center justify-center hover:bg-emerald-800 rounded-lg cursor-pointer"
+                >
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -411,7 +436,7 @@ export function Layout({
         </main>
 
         {/* Mobile Bottom Tab Bar with Elevated Center Quick-Add Button */}
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 safe-bottom">
+        <nav aria-label="Mobile navigation" className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 safe-bottom">
           <div className="grid grid-cols-5 items-center h-16 px-1">
             {navItems.slice(0, 2).map((item) => {
               const Icon = item.icon;
@@ -419,9 +444,11 @@ export function Layout({
               return (
                 <button
                   key={item.key}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => onSelectTab(item.key)}
-                  className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium ${
-                    active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'
+                  className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium cursor-pointer ${
+                    active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   <Icon className="w-5 h-5" />
@@ -433,9 +460,10 @@ export function Layout({
             {/* Center Elevated + Action */}
             <div className="flex justify-center -mt-6">
               <button
+                type="button"
                 onClick={onOpenQuickAdd}
                 aria-label="Quick Add Entry"
-                className="w-14 h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white shadow-lg shadow-emerald-600/30 flex items-center justify-center ring-4 ring-slate-50 dark:ring-slate-950 transition"
+                className="w-14 h-14 rounded-2xl bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white shadow-lg shadow-emerald-700/30 flex items-center justify-center ring-4 ring-slate-50 dark:ring-slate-950 transition cursor-pointer"
               >
                 <Plus className="w-7 h-7 stroke-[2.5]" />
               </button>
@@ -447,9 +475,11 @@ export function Layout({
               return (
                 <button
                   key={item.key}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => onSelectTab(item.key)}
-                  className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium ${
-                    active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'
+                  className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium cursor-pointer ${
+                    active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   <Icon className="w-5 h-5" />

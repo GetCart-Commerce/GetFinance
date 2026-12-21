@@ -48,7 +48,7 @@ export function HomePage({
           {onRetry && (
             <button
               onClick={onRetry}
-              className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
             >
               Retry
             </button>
@@ -98,12 +98,13 @@ export function HomePage({
       <div className="flex items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Overview</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-slate-400 text-pretty">
             Real-time double-entry balance and weekly guardrails
           </p>
         </div>
         <input
           type="month"
+          aria-label="Select month"
           value={month}
           onChange={(e) => onChangeMonth(e.target.value)}
           className="rounded-xl px-3 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 tabular-nums"
@@ -114,36 +115,42 @@ export function HomePage({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Weekly Allowance & Monthly Cap Card */}
         <div className="lg:col-span-2 rounded-3xl bg-slate-900 dark:bg-slate-900 text-white p-5 sm:p-6 shadow-sm border border-slate-800 relative overflow-hidden">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="text-xs font-medium uppercase tracking-wider text-slate-400">Weekly Safe-to-Spend Left</div>
-              <div className={`text-3xl sm:text-4xl font-extrabold tabular-nums mt-1 ${summary.weekly_remaining_minor < 0 ? 'text-rose-400' : 'text-white'}`}>
-                {formatMinor(summary.weekly_remaining_minor, ccy)}
-              </div>
-              <div className="text-xs text-slate-400 mt-1 tabular-nums">
-                Spent {formatMinor(summary.weekly_spent_minor, ccy)} of {formatMinor(summary.ledger.weekly_allowance_minor, ccy)} weekly cap
-              </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-medium uppercase tracking-wider text-slate-400">
+              Weekly Safe-to-Spend Left
             </div>
-            <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums ${
-              summary.weekly_remaining_minor < 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'
-            }`}>
+            <span
+              className={`inline-flex items-center shrink-0 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums ring-1 ring-inset ${
+                summary.weekly_remaining_minor < 0
+                  ? 'bg-rose-500/15 text-rose-300 ring-rose-500/30'
+                  : weeklyPct >= 80
+                    ? 'bg-amber-500/15 text-amber-300 ring-amber-500/30'
+                    : 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30'
+              }`}
+            >
               {weeklyPct}% used
             </span>
           </div>
+          <div className={`text-3xl sm:text-4xl font-extrabold tabular-nums mt-2 ${summary.weekly_remaining_minor < 0 ? 'text-rose-400' : 'text-white'}`}>
+            {formatMinor(summary.weekly_remaining_minor, ccy)}
+          </div>
+          <div className="text-xs text-slate-400 mt-1 tabular-nums">
+            Spent {formatMinor(summary.weekly_spent_minor, ccy)} of {formatMinor(summary.ledger.weekly_allowance_minor, ccy)} weekly cap
+          </div>
 
           <div className="mt-4 h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
-            <div className={`h-full rounded-full transition-all ${weeklyTone}`} style={{ width: `${weeklyPct}%` }} />
+            <div className={`h-full rounded-full transition-[width] duration-300 ease-out ${weeklyTone}`} style={{ width: `${weeklyPct}%` }} />
           </div>
 
           <div className="mt-5 pt-4 border-t border-slate-800">
-            <div className="flex items-center justify-between text-xs mb-1.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs mb-1.5">
               <span className="text-slate-400">Monthly Expense Cap ({month})</span>
-              <span className="font-semibold tabular-nums">
+              <span className="font-semibold tabular-nums whitespace-nowrap">
                 {formatMinor(summary.monthly_expense_minor, ccy)} / {formatMinor(summary.ledger.monthly_expense_cap_minor, ccy)}
               </span>
             </div>
             <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
-              <div className={`h-full rounded-full transition-all ${monthlyTone}`} style={{ width: `${monthlyPct}%` }} />
+              <div className={`h-full rounded-full transition-[width] duration-300 ease-out ${monthlyTone}`} style={{ width: `${monthlyPct}%` }} />
             </div>
             <div className="flex items-center justify-between text-[11px] text-slate-400 mt-2 tabular-nums">
               <span>Income: {formatMinor(summary.monthly_income_minor, ccy, true)}</span>
@@ -155,7 +162,7 @@ export function HomePage({
         </div>
 
         {/* 1-Tap Pre-Spend Guardrail CTA Card */}
-        <div className="rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white p-5 sm:p-6 flex flex-col justify-between shadow-sm">
+        <div className="rounded-3xl bg-gradient-to-br from-emerald-700 to-teal-800 text-white p-5 sm:p-6 flex flex-col justify-between shadow-sm">
           <div>
             <div className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center mb-3">
               <ShieldCheck className="w-5 h-5 text-white" />
@@ -192,7 +199,7 @@ export function HomePage({
           <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
             {formatMinor(summary.net_worth_minor, ccy, true)}
           </div>
-          <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.net_worth_minor, ccy)}</div>
+          <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.net_worth_minor, ccy)}</div>
         </div>
 
         <button
@@ -200,14 +207,14 @@ export function HomePage({
           onClick={onGoWallets}
           className="text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-700 p-4 transition cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
             <span>Liquid Cash</span>
             <Landmark className="w-4 h-4 text-sky-600 dark:text-sky-400" />
           </div>
           <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
             {formatMinor(summary.liquid_cash_minor, ccy, true)}
           </div>
-          <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.liquid_cash_minor, ccy)}</div>
+          <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.liquid_cash_minor, ccy)}</div>
         </button>
 
         <button
@@ -215,27 +222,27 @@ export function HomePage({
           onClick={onGoWallets}
           className="text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-violet-300 dark:hover:border-violet-700 p-4 transition cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
             <span>Investments</span>
             <TrendingUp className="w-4 h-4 text-violet-600 dark:text-violet-400" />
           </div>
           <div className="text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 text-slate-900 dark:text-white">
             {formatMinor(summary.investment_assets_minor, ccy, true)}
           </div>
-          <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+          <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">
             Receivables: {formatMinor(summary.receivables_minor, ccy, true)}
           </div>
         </button>
 
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
             <span>CC &amp; Debt</span>
             <CreditCard className="w-4 h-4 text-rose-500 dark:text-rose-400" />
           </div>
           <div className={`text-lg sm:text-xl font-extrabold tabular-nums mt-1.5 ${summary.total_liabilities_minor > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
             {formatMinor(summary.total_liabilities_minor, ccy, true)}
           </div>
-          <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.total_liabilities_minor, ccy)}</div>
+          <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">{formatMinor(summary.total_liabilities_minor, ccy)}</div>
         </div>
       </div>
 
@@ -298,7 +305,7 @@ export function HomePage({
                 return (
                   <div
                     key={seg.key}
-                    className={`${seg.color} h-full transition-all`}
+                    className={`${seg.color} h-full transition-[width] duration-300 ease-out`}
                     style={{ width: `${pct}%` }}
                     title={`${seg.label}: ${formatMinor(seg.amount, ccy)} (${pct.toFixed(1)}%)`}
                   />
@@ -314,7 +321,7 @@ export function HomePage({
                     <span className={`w-2.5 h-2.5 rounded-full ${seg.color} shrink-0 mt-1`} />
                     <div className="min-w-0">
                       <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">{seg.label}</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                         {formatMinor(seg.amount, ccy, true)} ({pct.toFixed(1)}%)
                       </div>
                     </div>
