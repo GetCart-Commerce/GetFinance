@@ -543,7 +543,11 @@ export function App() {
       )}
 
       {toast && (
-        <div className="fixed bottom-24 md:bottom-6 right-4 left-4 md:left-auto z-50 md:max-w-sm bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold px-4 py-3 rounded-2xl shadow-xl text-center md:text-left">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-24 md:bottom-6 right-4 left-4 md:left-auto z-50 md:max-w-sm bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold px-4 py-3 rounded-2xl shadow-xl text-center md:text-left"
+        >
           {toast}
         </div>
       )}

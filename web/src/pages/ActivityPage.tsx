@@ -26,6 +26,7 @@ import {
   type GroupByMode,
   type SortByMode,
 } from '../lib/activityFilter';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface ActivityPageProps {
   ledger: Ledger;
@@ -90,6 +91,7 @@ export function ActivityPage({
   const [editGoalId, setEditGoalId] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState('');
+  const [pendingDeleteEntry, setPendingDeleteEntry] = useState<JournalEntry | null>(null);
 
   // Advanced filter & grouping state
   const [groupBy, setGroupBy] = useState<GroupByMode>('none');
@@ -211,14 +213,20 @@ export function ActivityPage({
     }
   };
 
-  const handleDeleteEntry = async (entry: JournalEntry) => {
-    if (!window.confirm(`Delete "${entry.merchant || entry.description}" (${entry.tx_date})?`)) return;
+  const handleDeleteEntry = (entry: JournalEntry) => {
+    setPendingDeleteEntry(entry);
+  };
+
+  const confirmDeleteEntry = async () => {
+    if (!pendingDeleteEntry) return;
+    const entry = pendingDeleteEntry;
     setBusyId(entry.id);
     setErrMsg('');
     try {
       await api.deleteEntry(ledger.id, entry.id);
       if (expandedId === entry.id) setExpandedId(null);
       if (editId === entry.id) setEditId(null);
+      setPendingDeleteEntry(null);
       onRefreshAll?.();
     } catch (err) {
       setErrMsg(err instanceof Error ? err.message : 'Failed to delete entry');
@@ -247,6 +255,7 @@ export function ActivityPage({
       <div key={entry.id} className="p-4">
         <button
           type="button"
+          aria-expanded={expanded}
           onClick={() => setExpandedId(expanded ? null : entry.id)}
           className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
         >
@@ -451,6 +460,7 @@ export function ActivityPage({
           />
           <button
             type="button"
+            aria-expanded={showFilters}
             onClick={() => setShowFilters((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
               showFilters || activeFilterCount > 0
@@ -877,9 +887,9 @@ export function ActivityPage({
                   {hasBudget && (
                     <div className="space-y-1">
                       <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${barWidth}%` }} />
+                        <div className={`h-full rounded-full transition-[width] duration-300 ease-out ${barColor}`} style={{ width: `${barWidth}%` }} />
                       </div>
-                      <div className="flex justify-between text-[10px] text-slate-400 tabular-nums">
+                      <div className="flex justify-between text-[10px] text-slate-600 dark:text-slate-400 tabular-nums">
                         <span>{pct}% of monthly budget</span>
                         <span>Cap: {formatMinor(grp.budgetMinor || 0, ccy)}</span>
                       </div>
@@ -896,6 +906,20 @@ export function ActivityPage({
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteEntry)}
+        title="Delete Entry"
+        description={
+          pendingDeleteEntry
+            ? `Delete "${pendingDeleteEntry.merchant || pendingDeleteEntry.description}" (${pendingDeleteEntry.tx_date})? This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Entry"
+        busy={Boolean(pendingDeleteEntry && busyId === pendingDeleteEntry.id)}
+        onConfirm={confirmDeleteEntry}
+        onCancel={() => setPendingDeleteEntry(null)}
+      />
     </div>
   );
 }

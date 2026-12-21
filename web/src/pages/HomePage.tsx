@@ -132,7 +132,7 @@ export function HomePage({
           </div>
 
           <div className="mt-4 h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
-            <div className={`h-full rounded-full transition-all ${weeklyTone}`} style={{ width: `${weeklyPct}%` }} />
+            <div className={`h-full rounded-full transition-[width] duration-300 ease-out ${weeklyTone}`} style={{ width: `${weeklyPct}%` }} />
           </div>
 
           <div className="mt-5 pt-4 border-t border-slate-800">
@@ -143,7 +143,7 @@ export function HomePage({
               </span>
             </div>
             <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
-              <div className={`h-full rounded-full transition-all ${monthlyTone}`} style={{ width: `${monthlyPct}%` }} />
+              <div className={`h-full rounded-full transition-[width] duration-300 ease-out ${monthlyTone}`} style={{ width: `${monthlyPct}%` }} />
             </div>
             <div className="flex items-center justify-between text-[11px] text-slate-400 mt-2 tabular-nums">
               <span>Income: {formatMinor(summary.monthly_income_minor, ccy, true)}</span>
@@ -298,7 +298,7 @@ export function HomePage({
                 return (
                   <div
                     key={seg.key}
-                    className={`${seg.color} h-full transition-all`}
+                    className={`${seg.color} h-full transition-[width] duration-300 ease-out`}
                     style={{ width: `${pct}%` }}
                     title={`${seg.label}: ${formatMinor(seg.amount, ccy)} (${pct.toFixed(1)}%)`}
                   />

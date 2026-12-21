@@ -199,13 +199,15 @@ export function Layout({
         </div>
 
         {/* Desktop Nav Links */}
-        <nav className="flex-1 px-3 py-2 space-y-1">
+        <nav aria-label="Primary navigation" className="flex-1 px-3 py-2 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.key;
             return (
               <button
                 key={item.key}
+                type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => onSelectTab(item.key)}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
                   active
@@ -219,6 +221,8 @@ export function Layout({
             );
           })}
           <button
+            type="button"
+            aria-current={activeTab === 'agent' ? 'page' : undefined}
             onClick={() => onSelectTab('agent')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
               activeTab === 'agent'
@@ -230,6 +234,8 @@ export function Layout({
             <span>AI Agent</span>
           </button>
           <button
+            type="button"
+            aria-current={activeTab === 'connections' ? 'page' : undefined}
             onClick={() => onSelectTab('connections')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
               activeTab === 'connections'
@@ -241,6 +247,8 @@ export function Layout({
             <span>Connections</span>
           </button>
           <button
+            type="button"
+            aria-current={activeTab === 'settings' ? 'page' : undefined}
             onClick={() => onSelectTab('settings')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
               activeTab === 'settings'
@@ -267,8 +275,11 @@ export function Layout({
             {/* Mobile Ledger Switcher Pill */}
             <div className="relative md:hidden">
               <button
+                type="button"
+                aria-expanded={ledgerMenuOpen}
+                aria-haspopup="menu"
                 onClick={() => setLedgerMenuOpen((v) => !v)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 active:scale-[0.98] transition"
+                className="flex items-center gap-2 px-3 min-h-11 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 active:scale-[0.98] transition cursor-pointer"
               >
                 {activeLedger.kind === 'family' ? (
                   <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -424,7 +435,7 @@ export function Layout({
         </main>
 
         {/* Mobile Bottom Tab Bar with Elevated Center Quick-Add Button */}
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 safe-bottom">
+        <nav aria-label="Mobile navigation" className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 safe-bottom">
           <div className="grid grid-cols-5 items-center h-16 px-1">
             {navItems.slice(0, 2).map((item) => {
               const Icon = item.icon;
@@ -432,9 +443,11 @@ export function Layout({
               return (
                 <button
                   key={item.key}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => onSelectTab(item.key)}
-                  className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium ${
-                    active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'
+                  className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium cursor-pointer ${
+                    active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   <Icon className="w-5 h-5" />
@@ -446,9 +459,10 @@ export function Layout({
             {/* Center Elevated + Action */}
             <div className="flex justify-center -mt-6">
               <button
+                type="button"
                 onClick={onOpenQuickAdd}
                 aria-label="Quick Add Entry"
-                className="w-14 h-14 rounded-2xl bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white shadow-lg shadow-emerald-600/30 flex items-center justify-center ring-4 ring-slate-50 dark:ring-slate-950 transition"
+                className="w-14 h-14 rounded-2xl bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white shadow-lg shadow-emerald-700/30 flex items-center justify-center ring-4 ring-slate-50 dark:ring-slate-950 transition cursor-pointer"
               >
                 <Plus className="w-7 h-7 stroke-[2.5]" />
               </button>
@@ -460,9 +474,11 @@ export function Layout({
               return (
                 <button
                   key={item.key}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => onSelectTab(item.key)}
-                  className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium ${
-                    active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'
+                  className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium cursor-pointer ${
+                    active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   <Icon className="w-5 h-5" />

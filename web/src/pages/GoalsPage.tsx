@@ -3,6 +3,7 @@ import { Target, TrendingUp, Home, Save, CheckCircle2, XCircle, Plus, Pencil, Tr
 import { api, type Account, type Goal, type GoalsOverview, type Ledger, type PlannerProfile } from '../lib/api';
 import { formatMinor, parseHumanAmountToMinor } from '../lib/format';
 import { ModalSheet } from '../components/ModalSheet';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface GoalsPageProps {
   ledger: Ledger;
@@ -33,6 +34,8 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const [error, setError] = useState('');
+  const [pendingDeleteGoal, setPendingDeleteGoal] = useState<Goal | null>(null);
+  const [deletingGoal, setDeletingGoal] = useState(false);
 
   // Goal create/edit modal state
   const [goalModalOpen, setGoalModalOpen] = useState(false);
@@ -139,14 +142,22 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
     }
   };
 
-  const handleDeleteGoal = async (g: Goal) => {
-    if (!window.confirm(`Delete goal "${g.name}"?`)) return;
+  const handleDeleteGoal = (g: Goal) => {
+    setPendingDeleteGoal(g);
+  };
+
+  const confirmDeleteGoal = async () => {
+    if (!pendingDeleteGoal) return;
+    setDeletingGoal(true);
     setError('');
     try {
-      await api.deleteGoal(ledger.id, g.id);
+      await api.deleteGoal(ledger.id, pendingDeleteGoal.id);
+      setPendingDeleteGoal(null);
       onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete goal');
+    } finally {
+      setDeletingGoal(false);
     }
   };
 
@@ -248,7 +259,7 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
 
               <div className="mt-4 space-y-2">
                 <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+                  <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} />
                 </div>
                 <div className="flex items-center justify-between text-xs tabular-nums">
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -659,6 +670,15 @@ export function GoalsPage({ ledger, accounts = [], overview, onRefresh, onSelect
           </table>
         </div>
       </div>
+      <ConfirmDialog
+        open={Boolean(pendingDeleteGoal)}
+        title="Delete Goal"
+        description={pendingDeleteGoal ? `Delete goal "${pendingDeleteGoal.name}"? Linked transactions will remain in your ledger.` : ''}
+        confirmLabel="Delete Goal"
+        busy={deletingGoal}
+        onConfirm={confirmDeleteGoal}
+        onCancel={() => setPendingDeleteGoal(null)}
+      />
     </div>
   );
 }
