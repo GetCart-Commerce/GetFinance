@@ -55,7 +55,7 @@ _Avoid_: Refund, offset
 ## Budgeting, Goals & Reconciliation Language
 
 **Weekly Allowance**:
-The fixed discretionary spending limit for a **Ledger** per week, used as the primary daily guardrail before a **User** spends.
+The fixed discretionary spending limit for a **Ledger** per week, summing only expense **Accounts** opted into the weekly cap (excluding fixed or recurring categories such as bills, subscriptions, and family support, which still count toward the monthly cap), used as the primary daily guardrail before a **User** spends.
 _Avoid_: Pocket money, spending budget
 
 **Affordability Check**:

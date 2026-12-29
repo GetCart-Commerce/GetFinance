@@ -11,16 +11,17 @@ import (
 )
 
 type UpdateAccountInput struct {
-	Name               *string `json:"name,omitempty"`
-	Subtype            *string `json:"subtype,omitempty"`
-	MonthlyBudgetMinor *int64  `json:"monthly_budget_minor,omitempty"`
+	Name                     *string `json:"name,omitempty"`
+	Subtype                  *string `json:"subtype,omitempty"`
+	MonthlyBudgetMinor       *int64  `json:"monthly_budget_minor,omitempty"`
+	IncludeInWeeklyAllowance *bool   `json:"include_in_weekly_allowance,omitempty"`
 }
 
-// UpdateAccount updates editable metadata (name, subtype, monthly budget) on an account in the ledger.
+// UpdateAccount updates editable metadata (name, subtype, monthly budget, weekly allowance inclusion) on an account in the ledger.
 func (s *Service) UpdateAccount(ctx context.Context, ledgerID, accountID uuid.UUID, in UpdateAccountInput) (Account, error) {
 	var cur Account
 	err := s.pool.QueryRow(ctx, `
-		SELECT a.id, a.ledger_id, a.name, a.account_type, a.subtype, a.currency, a.monthly_budget_minor, a.is_archived,
+		SELECT a.id, a.ledger_id, a.name, a.account_type, a.subtype, a.currency, a.monthly_budget_minor, a.include_in_weekly_allowance, a.sort_order, a.is_archived,
 		       COALESCE(SUM(jl.amount_minor), 0), COALESCE(SUM(jl.base_amount_minor), 0)
 		FROM accounts a
 		LEFT JOIN journal_lines jl ON jl.account_id = a.id
@@ -28,7 +29,7 @@ func (s *Service) UpdateAccount(ctx context.Context, ledgerID, accountID uuid.UU
 		GROUP BY a.id
 	`, accountID, ledgerID).Scan(
 		&cur.ID, &cur.LedgerID, &cur.Name, &cur.AccountType, &cur.Subtype, &cur.Currency,
-		&cur.MonthlyBudgetMinor, &cur.IsArchived, &cur.BalanceMinor, &cur.BaseBalanceMinor,
+		&cur.MonthlyBudgetMinor, &cur.IncludeInWeeklyAllowance, &cur.SortOrder, &cur.IsArchived, &cur.BalanceMinor, &cur.BaseBalanceMinor,
 	)
 	if err != nil {
 		return Account{}, ErrNotFound
@@ -49,18 +50,23 @@ func (s *Service) UpdateAccount(ctx context.Context, ledgerID, accountID uuid.UU
 	if in.MonthlyBudgetMinor != nil {
 		budget = *in.MonthlyBudgetMinor
 	}
+	includeWeekly := cur.IncludeInWeeklyAllowance
+	if in.IncludeInWeeklyAllowance != nil {
+		includeWeekly = *in.IncludeInWeeklyAllowance
+	}
 
 	_, err = s.pool.Exec(ctx, `
 		UPDATE accounts
-		SET name = $1, subtype = $2, monthly_budget_minor = $3
-		WHERE id = $4 AND ledger_id = $5
-	`, name, subtype, budget, accountID, ledgerID)
+		SET name = $1, subtype = $2, monthly_budget_minor = $3, include_in_weekly_allowance = $4
+		WHERE id = $5 AND ledger_id = $6
+	`, name, subtype, budget, includeWeekly, accountID, ledgerID)
 	if err != nil {
 		return Account{}, err
 	}
 	cur.Name = name
 	cur.Subtype = subtype
 	cur.MonthlyBudgetMinor = budget
+	cur.IncludeInWeeklyAllowance = includeWeekly
 	return cur, nil
 }
 

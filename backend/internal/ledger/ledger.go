@@ -45,17 +45,18 @@ type Member struct {
 }
 
 type Account struct {
-	ID                 uuid.UUID `json:"id"`
-	LedgerID           uuid.UUID `json:"ledger_id"`
-	Name               string    `json:"name"`
-	AccountType        string    `json:"account_type"`
-	Subtype            string    `json:"subtype"`
-	Currency           string    `json:"currency"`
-	MonthlyBudgetMinor int64     `json:"monthly_budget_minor"`
-	SortOrder          int       `json:"sort_order"`
-	IsArchived         bool      `json:"is_archived"`
-	BalanceMinor       int64     `json:"balance_minor"`      // native currency signed sum
-	BaseBalanceMinor   int64     `json:"base_balance_minor"` // base currency signed sum
+	ID                       uuid.UUID `json:"id"`
+	LedgerID                 uuid.UUID `json:"ledger_id"`
+	Name                     string    `json:"name"`
+	AccountType              string    `json:"account_type"`
+	Subtype                  string    `json:"subtype"`
+	Currency                 string    `json:"currency"`
+	MonthlyBudgetMinor       int64     `json:"monthly_budget_minor"`
+	IncludeInWeeklyAllowance bool      `json:"include_in_weekly_allowance"`
+	SortOrder                int       `json:"sort_order"`
+	IsArchived               bool      `json:"is_archived"`
+	BalanceMinor             int64     `json:"balance_minor"`      // native currency signed sum
+	BaseBalanceMinor         int64     `json:"base_balance_minor"` // base currency signed sum
 }
 
 type JournalLineInput struct {
@@ -118,10 +119,11 @@ type JournalEntry struct {
 }
 
 type CategorySpend struct {
-	AccountID          uuid.UUID `json:"account_id"`
-	Name               string    `json:"name"`
-	SpentMinor         int64     `json:"spent_minor"`
-	MonthlyBudgetMinor int64     `json:"monthly_budget_minor"`
+	AccountID                uuid.UUID `json:"account_id"`
+	Name                     string    `json:"name"`
+	SpentMinor               int64     `json:"spent_minor"`
+	MonthlyBudgetMinor       int64     `json:"monthly_budget_minor"`
+	IncludeInWeeklyAllowance bool      `json:"include_in_weekly_allowance"`
 }
 
 type MemberContribution struct {
@@ -132,23 +134,24 @@ type MemberContribution struct {
 }
 
 type Summary struct {
-	Ledger                 Ledger               `json:"ledger"`
-	Month                  string               `json:"month"`
-	TotalAssetsMinor       int64                `json:"total_assets_minor"`
-	LiquidCashMinor        int64                `json:"liquid_cash_minor"`
-	InvestmentAssetsMinor  int64                `json:"investment_assets_minor"`
-	ReceivablesMinor       int64                `json:"receivables_minor"`
-	TotalLiabilitiesMinor  int64                `json:"total_liabilities_minor"` // positive debt owed
-	NetWorthMinor          int64                `json:"net_worth_minor"`
-	MonthlyIncomeMinor     int64                `json:"monthly_income_minor"`
-	MonthlyExpenseMinor    int64                `json:"monthly_expense_minor"`
-	MonthlySurplusMinor    int64                `json:"monthly_surplus_minor"`
-	WeeklySpentMinor       int64                `json:"weekly_spent_minor"`
-	WeeklyRemainingMinor   int64                `json:"weekly_remaining_minor"`
-	MonthlyRemainingMinor  int64                `json:"monthly_remaining_minor"`
-	Accounts               []Account            `json:"accounts"`
-	CategorySpends         []CategorySpend      `json:"category_spends"`
-	MemberContributions    []MemberContribution `json:"member_contributions,omitempty"`
+	Ledger                   Ledger               `json:"ledger"`
+	Month                    string               `json:"month"`
+	TotalAssetsMinor         int64                `json:"total_assets_minor"`
+	LiquidCashMinor          int64                `json:"liquid_cash_minor"`
+	InvestmentAssetsMinor    int64                `json:"investment_assets_minor"`
+	ReceivablesMinor         int64                `json:"receivables_minor"`
+	TotalLiabilitiesMinor    int64                `json:"total_liabilities_minor"` // positive debt owed
+	NetWorthMinor            int64                `json:"net_worth_minor"`
+	MonthlyIncomeMinor       int64                `json:"monthly_income_minor"`
+	MonthlyExpenseMinor      int64                `json:"monthly_expense_minor"`
+	MonthlySurplusMinor      int64                `json:"monthly_surplus_minor"`
+	WeeklySpentMinor         int64                `json:"weekly_spent_minor"`
+	WeeklyExcludedSpentMinor int64                `json:"weekly_excluded_spent_minor"`
+	WeeklyRemainingMinor     int64                `json:"weekly_remaining_minor"`
+	MonthlyRemainingMinor    int64                `json:"monthly_remaining_minor"`
+	Accounts                 []Account            `json:"accounts"`
+	CategorySpends           []CategorySpend      `json:"category_spends"`
+	MemberContributions      []MemberContribution `json:"member_contributions,omitempty"`
 }
 
 type Service struct {
@@ -212,53 +215,54 @@ func (s *Service) seedDefaultAccountsAndGoals(ctx context.Context, tx pgx.Tx, le
 	type acctSeed struct {
 		name, typ, sub, cur string
 		budget              int64
+		includeInWeekly     bool
 	}
 	seeds := []acctSeed{
 		// Liquid & Cash Assets
-		{"Bank Checking", "asset", "checking", "IDR", 0},
-		{"Payroll Account", "asset", "checking", "IDR", 0},
-		{"E-Wallet", "asset", "ewallet", "IDR", 0},
-		{"Cash", "asset", "cash", "IDR", 0},
-		{"USD Savings", "asset", "fx_cash", "USD", 0},
+		{"Bank Checking", "asset", "checking", "IDR", 0, true},
+		{"Payroll Account", "asset", "checking", "IDR", 0, true},
+		{"E-Wallet", "asset", "ewallet", "IDR", 0, true},
+		{"Cash", "asset", "cash", "IDR", 0, true},
+		{"USD Savings", "asset", "fx_cash", "USD", 0, true},
 		// Goal & Investment Assets
-		{"Emergency Fund (RDPU)", "asset", "rdpu", "IDR", 0},
-		{"Wedding Fund (RDPU)", "asset", "rdpu", "IDR", 0},
-		{"House DP & Closing (SBN)", "asset", "sbn", "IDR", 0},
-		{"Parallel Portfolio (RDPT/Index)", "asset", "rdpt", "IDR", 0},
-		{"Gold Holdings", "asset", "gold", "IDR", 0},
+		{"Emergency Fund (RDPU)", "asset", "rdpu", "IDR", 0, true},
+		{"Wedding Fund (RDPU)", "asset", "rdpu", "IDR", 0, true},
+		{"House DP & Closing (SBN)", "asset", "sbn", "IDR", 0, true},
+		{"Parallel Portfolio (RDPT/Index)", "asset", "rdpt", "IDR", 0, true},
+		{"Gold Holdings", "asset", "gold", "IDR", 0, true},
 		// Liabilities & Receivables & Equity
-		{"Credit Card", "liability", "credit_card", "IDR", 0},
-		{"Partner / Friend Splits", "receivable", "partner_split", "IDR", 0},
-		{"Opening Balance / Valuation", "equity", "opening", "IDR", 0},
-		{"Pass-Through Clearing", "equity", "pass_through", "IDR", 0},
+		{"Credit Card", "liability", "credit_card", "IDR", 0, true},
+		{"Partner / Friend Splits", "receivable", "partner_split", "IDR", 0, true},
+		{"Opening Balance / Valuation", "equity", "opening", "IDR", 0, true},
+		{"Pass-Through Clearing", "equity", "pass_through", "IDR", 0, true},
 		// Income
-		{"Salary", "income", "salary", "IDR", 0},
-		{"Side / Freelance Income", "income", "freelance", "IDR", 0},
-		{"Cashback & Interest", "income", "interest", "IDR", 0},
-		// Simplified Expense Categories (8 core buckets)
-		{"Food & Dining", "expense", "category", "IDR", 220000000},
-		{"Transport & Fuel", "expense", "category", "IDR", 150000000},
-		{"Shopping & Retail", "expense", "category", "IDR", 60000000},
-		{"Bills & Utilities", "expense", "category", "IDR", 50000000},
-		{"Family Support & Insurance", "expense", "category", "IDR", 355500000},
-		{"Subscriptions & Tech", "expense", "category", "IDR", 50000000},
-		{"Health & Grooming", "expense", "category", "IDR", 25000000},
-		{"Entertainment & Misc", "expense", "category", "IDR", 50000000},
+		{"Salary", "income", "salary", "IDR", 0, true},
+		{"Side / Freelance Income", "income", "freelance", "IDR", 0, true},
+		{"Cashback & Interest", "income", "interest", "IDR", 0, true},
+		// Simplified Expense Categories (8 core buckets: discretionary included in weekly allowance, fixed/recurring excluded by default)
+		{"Food & Dining", "expense", "category", "IDR", 220000000, true},
+		{"Transport & Fuel", "expense", "category", "IDR", 150000000, true},
+		{"Shopping & Retail", "expense", "category", "IDR", 60000000, true},
+		{"Bills & Utilities", "expense", "category", "IDR", 50000000, false},
+		{"Family Support & Insurance", "expense", "category", "IDR", 355500000, false},
+		{"Subscriptions & Tech", "expense", "category", "IDR", 50000000, false},
+		{"Health & Grooming", "expense", "category", "IDR", 25000000, true},
+		{"Entertainment & Misc", "expense", "category", "IDR", 50000000, true},
 	}
 
 	if kind == "family" {
-		seeds = append(seeds, acctSeed{"Member Contributions", "income", "contribution", "IDR", 0})
+		seeds = append(seeds, acctSeed{"Member Contributions", "income", "contribution", "IDR", 0, true})
 	}
 
 	idsByName := make(map[string]uuid.UUID, len(seeds))
 	for _, a := range seeds {
 		var id uuid.UUID
 		err := tx.QueryRow(ctx, `
-			INSERT INTO accounts (ledger_id, name, account_type, subtype, currency, monthly_budget_minor)
-			VALUES ($1, $2, $3, $4, $5, $6)
+			INSERT INTO accounts (ledger_id, name, account_type, subtype, currency, monthly_budget_minor, include_in_weekly_allowance)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
 			ON CONFLICT (ledger_id, name, account_type) DO UPDATE SET subtype = EXCLUDED.subtype
 			RETURNING id
-		`, ledgerID, a.name, a.typ, a.sub, a.cur, a.budget).Scan(&id)
+		`, ledgerID, a.name, a.typ, a.sub, a.cur, a.budget, a.includeInWeekly).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("seed account %s: %w", a.name, err)
 		}
@@ -322,9 +326,15 @@ func (s *Service) ListUserLedgers(ctx context.Context, userID uuid.UUID) ([]Ledg
 	return out, rows.Err()
 }
 
-func (s *Service) UpdateLedgerCaps(ctx context.Context, ledgerID uuid.UUID, weeklyMinor, monthlyMinor int64, name string) (Ledger, error) {
+func (s *Service) UpdateLedgerCaps(ctx context.Context, ledgerID uuid.UUID, weeklyMinor, monthlyMinor int64, name string, weeklyCategoryIDs *[]uuid.UUID) (Ledger, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Ledger{}, err
+	}
+	defer tx.Rollback(ctx)
+
 	var l Ledger
-	err := s.pool.QueryRow(ctx, `
+	err = tx.QueryRow(ctx, `
 		UPDATE ledgers
 		SET weekly_allowance_minor = CASE WHEN $2 > 0 THEN $2 ELSE weekly_allowance_minor END,
 		    monthly_expense_cap_minor = CASE WHEN $3 > 0 THEN $3 ELSE monthly_expense_cap_minor END,
@@ -334,7 +344,31 @@ func (s *Service) UpdateLedgerCaps(ctx context.Context, ledgerID uuid.UUID, week
 	`, ledgerID, weeklyMinor, monthlyMinor, strings.TrimSpace(name)).Scan(
 		&l.ID, &l.Name, &l.Kind, &l.BaseCurrency, &l.MonthlyExpenseCapMinor, &l.WeeklyAllowanceMinor, &l.CreatedAt,
 	)
-	return l, err
+	if err != nil {
+		return Ledger{}, err
+	}
+
+	if weeklyCategoryIDs != nil {
+		ids := *weeklyCategoryIDs
+		if ids == nil {
+			ids = []uuid.UUID{}
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE accounts
+			SET include_in_weekly_allowance = (id = ANY($2))
+			WHERE ledger_id = $1
+			  AND account_type = 'expense'
+			  AND subtype <> 'family_transfer'
+			  AND is_archived = FALSE
+		`, ledgerID, ids); err != nil {
+			return Ledger{}, err
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return Ledger{}, err
+	}
+	return l, nil
 }
 
 func (s *Service) CreateFamilyWallet(ctx context.Context, ownerID uuid.UUID, name, baseCurrency string, weeklyMinor, monthlyMinor int64) (Ledger, error) {
@@ -507,7 +541,7 @@ func (s *Service) UpdateMemberRole(ctx context.Context, ledgerID, targetUserID u
 
 func (s *Service) ListAccounts(ctx context.Context, ledgerID uuid.UUID) ([]Account, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT a.id, a.ledger_id, a.name, a.account_type, a.subtype, a.currency, a.monthly_budget_minor, a.sort_order, a.is_archived,
+		SELECT a.id, a.ledger_id, a.name, a.account_type, a.subtype, a.currency, a.monthly_budget_minor, a.include_in_weekly_allowance, a.sort_order, a.is_archived,
 		       COALESCE(SUM(jl.amount_minor), 0) AS bal,
 		       COALESCE(SUM(jl.base_amount_minor), 0) AS base_bal
 		FROM accounts a
@@ -523,7 +557,7 @@ func (s *Service) ListAccounts(ctx context.Context, ledgerID uuid.UUID) ([]Accou
 	out := make([]Account, 0)
 	for rows.Next() {
 		var a Account
-		if err := rows.Scan(&a.ID, &a.LedgerID, &a.Name, &a.AccountType, &a.Subtype, &a.Currency, &a.MonthlyBudgetMinor, &a.SortOrder, &a.IsArchived, &a.BalanceMinor, &a.BaseBalanceMinor); err != nil {
+		if err := rows.Scan(&a.ID, &a.LedgerID, &a.Name, &a.AccountType, &a.Subtype, &a.Currency, &a.MonthlyBudgetMinor, &a.IncludeInWeeklyAllowance, &a.SortOrder, &a.IsArchived, &a.BalanceMinor, &a.BaseBalanceMinor); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
@@ -531,7 +565,7 @@ func (s *Service) ListAccounts(ctx context.Context, ledgerID uuid.UUID) ([]Accou
 	return out, rows.Err()
 }
 
-func (s *Service) CreateAccount(ctx context.Context, ledgerID uuid.UUID, name, accountType, subtype, currency string, monthlyBudgetMinor int64) (Account, error) {
+func (s *Service) CreateAccount(ctx context.Context, ledgerID uuid.UUID, name, accountType, subtype, currency string, monthlyBudgetMinor int64, includeInWeeklyAllowance *bool) (Account, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return Account{}, errors.New("account name is required")
@@ -542,13 +576,19 @@ func (s *Service) CreateAccount(ctx context.Context, ledgerID uuid.UUID, name, a
 	if subtype == "" {
 		subtype = "general"
 	}
+	includeWeekly := true
+	if includeInWeeklyAllowance != nil {
+		includeWeekly = *includeInWeeklyAllowance
+	} else if subtype == "family_transfer" {
+		includeWeekly = false
+	}
 	var a Account
 	err := s.pool.QueryRow(ctx, `
-		INSERT INTO accounts (ledger_id, name, account_type, subtype, currency, monthly_budget_minor)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id, ledger_id, name, account_type, subtype, currency, monthly_budget_minor, is_archived
-	`, ledgerID, name, accountType, subtype, strings.ToUpper(currency), monthlyBudgetMinor).Scan(
-		&a.ID, &a.LedgerID, &a.Name, &a.AccountType, &a.Subtype, &a.Currency, &a.MonthlyBudgetMinor, &a.IsArchived,
+		INSERT INTO accounts (ledger_id, name, account_type, subtype, currency, monthly_budget_minor, include_in_weekly_allowance)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING id, ledger_id, name, account_type, subtype, currency, monthly_budget_minor, include_in_weekly_allowance, sort_order, is_archived
+	`, ledgerID, name, accountType, subtype, strings.ToUpper(currency), monthlyBudgetMinor, includeWeekly).Scan(
+		&a.ID, &a.LedgerID, &a.Name, &a.AccountType, &a.Subtype, &a.Currency, &a.MonthlyBudgetMinor, &a.IncludeInWeeklyAllowance, &a.SortOrder, &a.IsArchived,
 	)
 	return a, err
 }
@@ -778,9 +818,9 @@ func (s *Service) TransferPersonalToFamily(
 
 	var personalTargetID, familySourceID uuid.UUID
 	err = tx.QueryRow(ctx, `
-		INSERT INTO accounts (ledger_id, name, account_type, subtype, currency)
-		VALUES ($1, 'Family Wallet Contribution', 'expense', 'family_transfer', $2)
-		ON CONFLICT (ledger_id, name, account_type) DO UPDATE SET subtype = EXCLUDED.subtype
+		INSERT INTO accounts (ledger_id, name, account_type, subtype, currency, include_in_weekly_allowance)
+		VALUES ($1, 'Family Wallet Contribution', 'expense', 'family_transfer', $2, FALSE)
+		ON CONFLICT (ledger_id, name, account_type) DO UPDATE SET subtype = EXCLUDED.subtype, include_in_weekly_allowance = FALSE
 		RETURNING id
 	`, personalLedgerID, pCur).Scan(&personalTargetID)
 	if err != nil {
@@ -1060,7 +1100,7 @@ func (s *Service) GetSummary(ctx context.Context, ledgerID, userID uuid.UUID, mo
 	sum.MonthlySurplusMinor = sum.MonthlyIncomeMinor - sum.MonthlyExpenseMinor
 	sum.MonthlyRemainingMinor = sum.Ledger.MonthlyExpenseCapMinor - sum.MonthlyExpenseMinor
 
-	// Current week (Monday..Sunday) discretionary/expense spend
+	// Current week (Monday..Sunday) discretionary/expense spend split into included vs excluded categories
 	now := time.Now()
 	offset := int(now.Weekday()) - 1
 	if offset < 0 {
@@ -1068,7 +1108,9 @@ func (s *Service) GetSummary(ctx context.Context, ledgerID, userID uuid.UUID, mo
 	}
 	weekStart := time.Date(now.Year(), now.Month(), now.Day()-offset, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 	err = s.pool.QueryRow(ctx, `
-		SELECT COALESCE(SUM(jl.base_amount_minor), 0)
+		SELECT
+			COALESCE(SUM(CASE WHEN a.include_in_weekly_allowance THEN jl.base_amount_minor ELSE 0 END), 0) AS included_spent,
+			COALESCE(SUM(CASE WHEN NOT a.include_in_weekly_allowance THEN jl.base_amount_minor ELSE 0 END), 0) AS excluded_spent
 		FROM journal_lines jl
 		JOIN journal_entries je ON je.id = jl.entry_id
 		JOIN accounts a ON a.id = jl.account_id
@@ -1076,7 +1118,8 @@ func (s *Service) GetSummary(ctx context.Context, ledgerID, userID uuid.UUID, mo
 		  AND a.account_type = 'expense'
 		  AND a.subtype <> 'family_transfer'
 		  AND je.tx_date >= $2::date
-	`, ledgerID, weekStart).Scan(&sum.WeeklySpentMinor)
+		  AND je.tx_date < ($2::date + INTERVAL '7 days')
+	`, ledgerID, weekStart).Scan(&sum.WeeklySpentMinor, &sum.WeeklyExcludedSpentMinor)
 	if err != nil {
 		return Summary{}, err
 	}
@@ -1084,7 +1127,7 @@ func (s *Service) GetSummary(ctx context.Context, ledgerID, userID uuid.UUID, mo
 
 	// Category breakdown for month
 	cRows, err := s.pool.Query(ctx, `
-		SELECT a.id, a.name, COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN jl.base_amount_minor ELSE 0 END), 0) AS spent, a.monthly_budget_minor
+		SELECT a.id, a.name, COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN jl.base_amount_minor ELSE 0 END), 0) AS spent, a.monthly_budget_minor, a.include_in_weekly_allowance
 		FROM accounts a
 		LEFT JOIN journal_lines jl ON jl.account_id = a.id
 		LEFT JOIN journal_entries je ON je.id = jl.entry_id AND TO_CHAR(je.tx_date, 'YYYY-MM') = $2
@@ -1098,7 +1141,7 @@ func (s *Service) GetSummary(ctx context.Context, ledgerID, userID uuid.UUID, mo
 	defer cRows.Close()
 	for cRows.Next() {
 		var cs CategorySpend
-		if err := cRows.Scan(&cs.AccountID, &cs.Name, &cs.SpentMinor, &cs.MonthlyBudgetMinor); err != nil {
+		if err := cRows.Scan(&cs.AccountID, &cs.Name, &cs.SpentMinor, &cs.MonthlyBudgetMinor, &cs.IncludeInWeeklyAllowance); err != nil {
 			return Summary{}, err
 		}
 		sum.CategorySpends = append(sum.CategorySpends, cs)

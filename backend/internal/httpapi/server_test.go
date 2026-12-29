@@ -532,3 +532,183 @@ func TestEndToEndGetFinanceHTTPSeam(t *testing.T) {
 		t.Fatalf("expected /api/v1/ledgers to filter out disallowed family ledger, got (%d): %s", resp.StatusCode, raw)
 	}
 }
+
+func TestWeeklyAllowanceCategoryCustomization(t *testing.T) {
+	env := setupTestServer(t)
+	base := env.ts.URL
+	user := newClient(t)
+
+	resp, raw := doJSON(t, user, "POST", base+"/api/v1/auth/register", map[string]string{
+		"email": "weekly@getfinance.test", "name": "Weekly Tester", "password": "password123",
+	}, nil)
+	if resp.StatusCode != 201 {
+		t.Fatalf("register failed (%d): %s", resp.StatusCode, raw)
+	}
+	var regOut struct {
+		Ledgers []ledger.Ledger `json:"ledgers"`
+	}
+	_ = json.Unmarshal(raw, &regOut)
+	lid := regOut.Ledgers[0].ID
+
+	// 1. Verify seeded default inclusion flags
+	resp, raw = doJSON(t, user, "GET", fmt.Sprintf("%s/api/v1/ledgers/%s/accounts", base, lid), nil, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("list accounts failed (%d): %s", resp.StatusCode, raw)
+	}
+	var acctsOut struct {
+		Accounts []ledger.Account `json:"accounts"`
+	}
+	_ = json.Unmarshal(raw, &acctsOut)
+	byName := make(map[string]ledger.Account)
+	for _, a := range acctsOut.Accounts {
+		byName[a.Name] = a
+	}
+
+	for _, name := range []string{"Food & Dining", "Transport & Fuel", "Shopping & Retail", "Health & Grooming", "Entertainment & Misc"} {
+		if !byName[name].IncludeInWeeklyAllowance {
+			t.Fatalf("expected discretionary category %q to be included in weekly allowance by default", name)
+		}
+	}
+	for _, name := range []string{"Bills & Utilities", "Family Support & Insurance", "Subscriptions & Tech"} {
+		if byName[name].IncludeInWeeklyAllowance {
+			t.Fatalf("expected recurring/fixed category %q to be excluded from weekly allowance by default", name)
+		}
+	}
+
+	today := time.Now().Format("2006-01-02")
+	month := time.Now().Format("2006-01")
+	checkingID := byName["Bank Checking"].ID
+	salaryID := byName["Salary"].ID
+	foodID := byName["Food & Dining"].ID
+	familySupportID := byName["Family Support & Insurance"].ID
+	transportID := byName["Transport & Fuel"].ID
+
+	// Fund Bank Checking with Rp 20M so liquid runway stays healthy
+	resp, raw = doJSON(t, user, "POST", fmt.Sprintf("%s/api/v1/ledgers/%s/entries", base, lid), map[string]any{
+		"tx_date": today, "ux_action": "income", "amount_minor": 2000000000,
+		"from_account_id": salaryID, "to_account_id": checkingID, "merchant": "Salary", "description": "Monthly salary",
+	}, nil)
+	if resp.StatusCode != 201 {
+		t.Fatalf("income failed (%d): %s", resp.StatusCode, raw)
+	}
+
+	// 2. Log Rp 2,055,000 in excluded Family Support & Insurance + Rp 5,000 in included Food & Dining
+	resp, raw = doJSON(t, user, "POST", fmt.Sprintf("%s/api/v1/ledgers/%s/entries", base, lid), map[string]any{
+		"tx_date": today, "ux_action": "spend", "amount_minor": 205500000,
+		"from_account_id": checkingID, "to_account_id": familySupportID,
+		"merchant": "Allianz Indonesia", "description": "Insurance premium",
+	}, nil)
+	if resp.StatusCode != 201 {
+		t.Fatalf("family support spend failed (%d): %s", resp.StatusCode, raw)
+	}
+	resp, raw = doJSON(t, user, "POST", fmt.Sprintf("%s/api/v1/ledgers/%s/entries", base, lid), map[string]any{
+		"tx_date": today, "ux_action": "spend", "amount_minor": 500000,
+		"from_account_id": checkingID, "to_account_id": foodID,
+		"merchant": "Ayam Penyet", "description": "Lunch",
+	}, nil)
+	if resp.StatusCode != 201 {
+		t.Fatalf("food spend failed (%d): %s", resp.StatusCode, raw)
+	}
+
+	getSummary := func() ledger.Summary {
+		r, b := doJSON(t, user, "GET", fmt.Sprintf("%s/api/v1/ledgers/%s/summary?month=%s", base, lid, month), nil, nil)
+		if r.StatusCode != 200 {
+			t.Fatalf("summary failed (%d): %s", r.StatusCode, b)
+		}
+		var s ledger.Summary
+		_ = json.Unmarshal(b, &s)
+		return s
+	}
+
+	sum := getSummary()
+	if sum.WeeklySpentMinor != 500000 || sum.WeeklyExcludedSpentMinor != 205500000 || sum.WeeklyRemainingMinor != 99500000 {
+		t.Fatalf("unexpected weekly split: spent=%d excluded=%d remaining=%d", sum.WeeklySpentMinor, sum.WeeklyExcludedSpentMinor, sum.WeeklyRemainingMinor)
+	}
+	if sum.MonthlyExpenseMinor != 206000000 {
+		t.Fatalf("expected monthly expense to include both (206000000), got %d", sum.MonthlyExpenseMinor)
+	}
+
+	// 3. Affordability Check on excluded category (Rp 1.5M) should NOT touch WeeklyRemainingAfter or trigger weekly caution
+	resp, raw = doJSON(t, user, "POST", fmt.Sprintf("%s/api/v1/ledgers/%s/advisor/check?month=%s", base, lid, month), map[string]any{
+		"amount_minor":        150000000,
+		"category_account_id": familySupportID,
+		"item_name":           "Parents Allowance",
+	}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("affordability check failed (%d): %s", resp.StatusCode, raw)
+	}
+	var chk advisor.CheckResult
+	_ = json.Unmarshal(raw, &chk)
+	if chk.CountsTowardWeekly {
+		t.Fatalf("expected counts_toward_weekly=false for excluded category, got %+v", chk)
+	}
+	if chk.WeeklyRemainingAfter != 99500000 {
+		t.Fatalf("expected weekly_remaining_after_minor unchanged (99500000), got %d", chk.WeeklyRemainingAfter)
+	}
+	if chk.Verdict != "approve" {
+		t.Fatalf("expected approve for Rp 1.5M within category & monthly cap, got %+v", chk)
+	}
+
+	// 4. Toggle Family Support ON via PATCH /accounts/{id} -> weekly spend immediately jumps to Rp 2,060,000
+	resp, raw = doJSON(t, user, "PATCH", fmt.Sprintf("%s/api/v1/ledgers/%s/accounts/%s", base, lid, familySupportID), map[string]any{
+		"include_in_weekly_allowance": true,
+	}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("patch account failed (%d): %s", resp.StatusCode, raw)
+	}
+	sum = getSummary()
+	if sum.WeeklySpentMinor != 206000000 || sum.WeeklyExcludedSpentMinor != 0 || sum.WeeklyRemainingMinor != -106000000 {
+		t.Fatalf("expected weekly spend 206000000 after toggling on, got spent=%d excluded=%d rem=%d", sum.WeeklySpentMinor, sum.WeeklyExcludedSpentMinor, sum.WeeklyRemainingMinor)
+	}
+
+	// 5. Bulk customize via PATCH /ledgers/{id} (only Food & Dining selected)
+	resp, raw = doJSON(t, user, "PATCH", fmt.Sprintf("%s/api/v1/ledgers/%s", base, lid), map[string]any{
+		"weekly_category_ids": []uuid.UUID{foodID},
+	}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("patch ledger weekly_category_ids failed (%d): %s", resp.StatusCode, raw)
+	}
+	sum = getSummary()
+	if sum.WeeklySpentMinor != 500000 || sum.WeeklyExcludedSpentMinor != 205500000 {
+		t.Fatalf("expected weekly spent=500000 excluded=205500000 after bulk update, got spent=%d excluded=%d", sum.WeeklySpentMinor, sum.WeeklyExcludedSpentMinor)
+	}
+	for _, cs := range sum.CategorySpends {
+		if cs.AccountID == foodID && !cs.IncludeInWeeklyAllowance {
+			t.Fatalf("expected Food & Dining included after bulk update")
+		}
+		if cs.AccountID == transportID && cs.IncludeInWeeklyAllowance {
+			t.Fatalf("expected Transport & Fuel excluded after bulk update")
+		}
+	}
+
+	// Empty slice excludes all categories dynamically
+	resp, raw = doJSON(t, user, "PATCH", fmt.Sprintf("%s/api/v1/ledgers/%s", base, lid), map[string]any{
+		"weekly_category_ids": []uuid.UUID{},
+	}, nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("patch ledger empty weekly_category_ids failed (%d): %s", resp.StatusCode, raw)
+	}
+	sum = getSummary()
+	if sum.WeeklySpentMinor != 0 || sum.WeeklyExcludedSpentMinor != 206000000 {
+		t.Fatalf("expected weekly spent=0 excluded=206000000 for empty selection, got spent=%d excluded=%d", sum.WeeklySpentMinor, sum.WeeklyExcludedSpentMinor)
+	}
+
+	// 6. Creating a new custom expense category with include_in_weekly_allowance=false persists false
+	resp, raw = doJSON(t, user, "POST", fmt.Sprintf("%s/api/v1/ledgers/%s/accounts", base, lid), map[string]any{
+		"name":                        "Rent & Mortgage",
+		"account_type":                "expense",
+		"subtype":                     "category",
+		"currency":                    "IDR",
+		"monthly_budget_minor":        300000000,
+		"include_in_weekly_allowance": false,
+	}, nil)
+	if resp.StatusCode != 201 {
+		t.Fatalf("create custom expense category failed (%d): %s", resp.StatusCode, raw)
+	}
+	var created ledger.Account
+	_ = json.Unmarshal(raw, &created)
+	if created.IncludeInWeeklyAllowance {
+		t.Fatalf("expected custom expense category to persist include_in_weekly_allowance=false, got %+v", created)
+	}
+}
+

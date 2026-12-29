@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ShieldCheck,
   TrendingUp,
@@ -10,9 +10,12 @@ import {
   ArrowLeftRight,
   ChevronRight,
   PieChart,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
-import type { JournalEntry, LedgerSummary } from '../lib/api';
+import { api, type JournalEntry, type LedgerSummary } from '../lib/api';
 import { formatMinor, getInstrument } from '../lib/format';
+import { ModalSheet } from '../components/ModalSheet';
 
 interface HomePageProps {
   summary: LedgerSummary | null;
@@ -20,6 +23,7 @@ interface HomePageProps {
   month: string;
   loadError?: string;
   onRetry?: () => void;
+  onRefreshAll?: () => void;
   onChangeMonth: (month: string) => void;
   onOpenAffordability: () => void;
   onOpenQuickAdd: () => void;
@@ -33,12 +37,61 @@ export function HomePage({
   month,
   loadError,
   onRetry,
+  onRefreshAll,
   onChangeMonth,
   onOpenAffordability,
   onOpenQuickAdd,
   onGoActivity,
   onGoWallets,
 }: HomePageProps) {
+  const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [draftWeeklyCatIds, setDraftWeeklyCatIds] = useState<string[]>([]);
+  const [savingWeeklyCats, setSavingWeeklyCats] = useState(false);
+  const [weeklyCatErr, setWeeklyCatErr] = useState('');
+
+  const expenseCategories = useMemo(
+    () =>
+      (summary?.accounts || [])
+        .filter((a) => a.account_type === 'expense' && a.subtype !== 'family_transfer' && !a.is_archived)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [summary?.accounts],
+  );
+
+  const includedWeeklyCount = useMemo(
+    () => expenseCategories.filter((c) => c.include_in_weekly_allowance !== false).length,
+    [expenseCategories],
+  );
+
+  const openWeeklyCustomizer = () => {
+    setDraftWeeklyCatIds(
+      expenseCategories.filter((c) => c.include_in_weekly_allowance !== false).map((c) => c.id),
+    );
+    setWeeklyCatErr('');
+    setCustomizerOpen(true);
+  };
+
+  const toggleDraftWeeklyCat = (id: string) => {
+    setDraftWeeklyCatIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const saveWeeklyCategories = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!summary) return;
+    setSavingWeeklyCats(true);
+    setWeeklyCatErr('');
+    try {
+      await api.updateLedger(summary.ledger.id, {
+        weekly_category_ids: draftWeeklyCatIds,
+      });
+      setCustomizerOpen(false);
+      onRefreshAll?.();
+    } catch (err) {
+      setWeeklyCatErr(err instanceof Error ? err.message : 'Failed to update weekly categories');
+    } finally {
+      setSavingWeeklyCats(false);
+    }
+  };
+
   if (!summary) {
     if (loadError) {
       return (
@@ -73,6 +126,7 @@ export function HomePage({
   const weeklyPct = Math.min(100, Math.max(0, Math.round((summary.weekly_spent_minor / weeklyCap) * 100)));
   const monthlyCap = Math.max(summary.ledger.monthly_expense_cap_minor, 1);
   const monthlyPct = Math.min(100, Math.max(0, Math.round((summary.monthly_expense_minor / monthlyCap) * 100)));
+  const weeklyExcludedSpent = summary.weekly_excluded_spent_minor ?? 0;
 
   const weeklyTone =
     summary.weekly_remaining_minor < 0
@@ -134,13 +188,37 @@ export function HomePage({
           <div className={`text-3xl sm:text-4xl font-extrabold tabular-nums mt-2 ${summary.weekly_remaining_minor < 0 ? 'text-rose-400' : 'text-white'}`}>
             {formatMinor(summary.weekly_remaining_minor, ccy)}
           </div>
-          <div className="text-xs text-slate-400 mt-1 tabular-nums">
-            Spent {formatMinor(summary.weekly_spent_minor, ccy)} of {formatMinor(summary.ledger.weekly_allowance_minor, ccy)} weekly cap
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 mt-1 tabular-nums">
+            <span>
+              Spent {formatMinor(summary.weekly_spent_minor, ccy)} of {formatMinor(summary.ledger.weekly_allowance_minor, ccy)} weekly cap
+            </span>
+            {expenseCategories.length > 0 && (
+              summary.ledger.role === 'owner' ? (
+                <button
+                  type="button"
+                  onClick={openWeeklyCustomizer}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold transition cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3 h-3 text-emerald-400" />
+                  <span>{includedWeeklyCount} of {expenseCategories.length} categories</span>
+                </button>
+              ) : (
+                <span className="text-[11px] text-slate-400">
+                  {includedWeeklyCount} of {expenseCategories.length} categories
+                </span>
+              )
+            )}
           </div>
 
           <div className="mt-4 h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
             <div className={`h-full rounded-full transition-[width] duration-300 ease-out ${weeklyTone}`} style={{ width: `${weeklyPct}%` }} />
           </div>
+
+          {weeklyExcludedSpent > 0 && (
+            <div className="text-[11px] text-slate-400 mt-2 tabular-nums">
+              Excluded recurring/fixed this week: <span className="text-slate-300 font-semibold">{formatMinor(weeklyExcludedSpent, ccy)}</span> (in monthly cap)
+            </div>
+          )}
 
           <div className="mt-5 pt-4 border-t border-slate-800">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs mb-1.5">
@@ -384,9 +462,16 @@ export function HomePage({
                   const over = cat.monthly_budget_minor > 0 && cat.spent_minor > cat.monthly_budget_minor;
                   return (
                     <div key={cat.account_id} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-slate-700 dark:text-slate-200 truncate">{cat.name}</span>
-                        <span className={`tabular-nums font-semibold ${over ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300'}`}>
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-medium text-slate-700 dark:text-slate-200 truncate">{cat.name}</span>
+                          {cat.include_in_weekly_allowance === false && (
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 shrink-0">
+                              Monthly only
+                            </span>
+                          )}
+                        </div>
+                        <span className={`tabular-nums font-semibold shrink-0 ${over ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300'}`}>
                           {formatMinor(cat.spent_minor, ccy, true)}
                           {cat.monthly_budget_minor > 0 && (
                             <span className="text-slate-400 font-normal"> / {formatMinor(cat.monthly_budget_minor, ccy, true)}</span>
@@ -477,6 +562,115 @@ export function HomePage({
           )}
         </div>
       </div>
+
+      {/* Weekly Allowance Categories Customizer Modal */}
+      <ModalSheet
+        open={customizerOpen}
+        onClose={() => setCustomizerOpen(false)}
+        titleId="weekly-categories-modal-title"
+        maxWidthClass="sm:max-w-md"
+      >
+        <form onSubmit={saveWeeklyCategories} className="p-5 space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 id="weekly-categories-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
+                Weekly Allowance Categories
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                Pick which categories count toward your weekly cap. Unchecked recurring/fixed expenses still count toward your monthly cap.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCustomizerOpen(false)}
+              aria-label="Close weekly categories modal"
+              className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">
+              {draftWeeklyCatIds.length} of {expenseCategories.length} selected
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setDraftWeeklyCatIds(
+                  draftWeeklyCatIds.length === expenseCategories.length
+                    ? []
+                    : expenseCategories.map((c) => c.id),
+                )
+              }
+              className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+            >
+              {draftWeeklyCatIds.length === expenseCategories.length ? 'Unselect all' : 'Select all'}
+            </button>
+          </div>
+
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+            {expenseCategories.map((cat) => {
+              const checked = draftWeeklyCatIds.includes(cat.id);
+              return (
+                <label
+                  key={cat.id}
+                  className="flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleDraftWeeklyCat(cat.id)}
+                      className="rounded accent-emerald-600 w-4 h-4 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{cat.name}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        {cat.monthly_budget_minor > 0
+                          ? `Monthly cap: ${formatMinor(cat.monthly_budget_minor, ccy, true)}`
+                          : 'No monthly cap'}
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                      checked
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                    }`}
+                  >
+                    {checked ? 'Weekly' : 'Monthly only'}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+
+          {weeklyCatErr && (
+            <div role="alert" className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 p-2.5 rounded-xl">
+              {weeklyCatErr}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setCustomizerOpen(false)}
+              className="px-4 min-h-11 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingWeeklyCats}
+              className="px-4 min-h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {savingWeeklyCats ? 'Saving...' : 'Save Categories'}
+            </button>
+          </div>
+        </form>
+      </ModalSheet>
     </div>
   );
 }

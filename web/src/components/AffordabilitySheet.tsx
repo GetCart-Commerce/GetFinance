@@ -162,7 +162,7 @@ export function AffordabilitySheet({ open, onClose, ledger, month, accounts }: A
                 <option value="">Any category</option>
                 {expenseAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.name}
+                    {a.name}{a.include_in_weekly_allowance === false ? ' (Monthly only)' : ''}
                   </option>
                 ))}
               </select>
@@ -211,10 +211,17 @@ export function AffordabilitySheet({ open, onClose, ledger, month, accounts }: A
 
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded-xl bg-white/80 dark:bg-slate-900/70 p-2.5">
-                  <div className="text-slate-500 dark:text-slate-400">Weekly Left After</div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    Weekly Left After{result.counts_toward_weekly === false ? ' (unchanged)' : ''}
+                  </div>
                   <div className={`font-bold tabular-nums mt-0.5 ${result.weekly_remaining_after_minor < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
                     {formatMinor(result.weekly_remaining_after_minor, ledger.base_currency)}
                   </div>
+                  {result.counts_toward_weekly === false && (
+                    <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                      Excluded (monthly only)
+                    </div>
+                  )}
                 </div>
                 <div className="rounded-xl bg-white/80 dark:bg-slate-900/70 p-2.5">
                   <div className="text-slate-500 dark:text-slate-400">Monthly Cap After</div>
