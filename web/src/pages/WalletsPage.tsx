@@ -51,6 +51,7 @@ export function WalletsPage({
   const [acctSubtype, setAcctSubtype] = useState('cash');
   const [acctCurrency, setAcctCurrency] = useState('IDR');
   const [acctBudget, setAcctBudget] = useState('');
+  const [acctInWeekly, setAcctInWeekly] = useState(true);
   const [acctMsg, setAcctMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   // Holdings & instruments data (shared between liquid FX accounts, holdings section, and add-account currency selector)
@@ -156,9 +157,11 @@ export function WalletsPage({
         subtype: acctSubtype,
         currency: acctCurrency,
         monthly_budget_minor: acctBudget ? parseHumanAmountToMinor(acctBudget) : 0,
+        include_in_weekly_allowance: acctType === 'expense' ? acctInWeekly : undefined,
       });
       setAcctName('');
       setAcctBudget('');
+      setAcctInWeekly(true);
       setShowAddAccount(false);
       setAcctMsg({ kind: 'ok', text: 'Account created.' });
       onRefreshAll();
@@ -280,14 +283,25 @@ export function WalletsPage({
             </Select>
           </div>
           {acctType === 'expense' && (
-            <Input
-              type="text"
-              aria-label="Monthly category cap"
-              value={acctBudget}
-              onChange={(e) => setAcctBudget(e.target.value)}
-              placeholder="Monthly category cap (optional, e.g. 2jt)"
-              className="py-2 text-xs"
-            />
+            <div className="space-y-2">
+              <Input
+                type="text"
+                aria-label="Monthly category cap"
+                value={acctBudget}
+                onChange={(e) => setAcctBudget(e.target.value)}
+                placeholder="Monthly category cap (optional, e.g. 2jt)"
+                className="py-2 text-xs"
+              />
+              <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={acctInWeekly}
+                  onChange={(e) => setAcctInWeekly(e.target.checked)}
+                  className="rounded accent-emerald-600"
+                />
+                <span>Count in Weekly Safe-to-Spend Allowance (uncheck for recurring/fixed bills)</span>
+              </label>
+            </div>
           )}
           <div className="flex gap-2">
             <Button type="submit" variant="primary" size="md">

@@ -23,6 +23,7 @@ type CheckResult struct {
 	Headline              string   `json:"headline"`
 	Reasons               []string `json:"reasons"`
 	AmountMinor           int64    `json:"amount_minor"`
+	CountsTowardWeekly    bool     `json:"counts_toward_weekly"`
 	WeeklyRemainingAfter  int64    `json:"weekly_remaining_after_minor"`
 	MonthlyRemainingAfter int64    `json:"monthly_remaining_after_minor"`
 	CategoryRemaining     *int64   `json:"category_remaining_after_minor,omitempty"`
@@ -115,10 +116,38 @@ func (s *Service) CheckAffordability(ctx context.Context, ledgerID, userID uuid.
 		return CheckResult{}, err
 	}
 
+	countsTowardWeekly := true
+	categoryName := ""
+	var catOver bool
+	var categoryRemaining *int64
+	if req.CategoryAccountID != nil {
+		for _, cs := range sum.CategorySpends {
+			if cs.AccountID == *req.CategoryAccountID {
+				categoryName = cs.Name
+				countsTowardWeekly = cs.IncludeInWeeklyAllowance
+				if cs.MonthlyBudgetMinor > 0 {
+					rem := cs.MonthlyBudgetMinor - cs.SpentMinor - req.AmountMinor
+					categoryRemaining = &rem
+					if rem < 0 {
+						catOver = true
+					}
+				}
+				break
+			}
+		}
+	}
+
+	weeklyAfter := sum.WeeklyRemainingMinor
+	if countsTowardWeekly {
+		weeklyAfter = sum.WeeklyRemainingMinor - req.AmountMinor
+	}
+
 	res := CheckResult{
 		AmountMinor:           req.AmountMinor,
-		WeeklyRemainingAfter:  sum.WeeklyRemainingMinor - req.AmountMinor,
+		CountsTowardWeekly:    countsTowardWeekly,
+		WeeklyRemainingAfter:  weeklyAfter,
 		MonthlyRemainingAfter: sum.MonthlyRemainingMinor - req.AmountMinor,
+		CategoryRemaining:     categoryRemaining,
 		Reasons:               make([]string, 0),
 	}
 
@@ -139,25 +168,13 @@ func (s *Service) CheckAffordability(ctx context.Context, ledgerID, userID uuid.
 	}
 	res.GoalDelayDays = math.Round((float64(req.AmountMinor)/dailySave)*10) / 10
 
-	var catOver bool
-	if req.CategoryAccountID != nil {
-		for _, cs := range sum.CategorySpends {
-			if cs.AccountID == *req.CategoryAccountID && cs.MonthlyBudgetMinor > 0 {
-				rem := cs.MonthlyBudgetMinor - cs.SpentMinor - req.AmountMinor
-				res.CategoryRemaining = &rem
-				if rem < 0 {
-					catOver = true
-				}
-				break
-			}
-		}
-	}
+	weeklyOver := countsTowardWeekly && res.WeeklyRemainingAfter < 0
 
 	switch {
-	case res.MonthlyRemainingAfter < 0 || (res.WeeklyRemainingAfter < 0 && res.EmergencyAtRisk):
+	case res.MonthlyRemainingAfter < 0 || (weeklyOver && res.EmergencyAtRisk):
 		res.Verdict = "block"
 		res.Headline = "Do not buy right now."
-	case res.WeeklyRemainingAfter < 0 || catOver || res.EmergencyAtRisk:
+	case weeklyOver || catOver || res.EmergencyAtRisk:
 		res.Verdict = "caution"
 		res.Headline = "Wait until next week or trim another category."
 	default:
@@ -165,7 +182,13 @@ func (s *Service) CheckAffordability(ctx context.Context, ledgerID, userID uuid.
 		res.Headline = "Safe to buy within your current caps."
 	}
 
-	if res.WeeklyRemainingAfter < 0 {
+	if !countsTowardWeekly {
+		if categoryName != "" {
+			res.Reasons = append(res.Reasons, fmt.Sprintf("Category %q is excluded from Weekly Allowance (counted in Monthly Cap only).", categoryName))
+		} else {
+			res.Reasons = append(res.Reasons, "Selected category is excluded from Weekly Allowance (counted in Monthly Cap only).")
+		}
+	} else if res.WeeklyRemainingAfter < 0 {
 		res.Reasons = append(res.Reasons, fmt.Sprintf("Exceeds Weekly Allowance by Rp %s.", formatIDR(abs64(res.WeeklyRemainingAfter))))
 	} else {
 		res.Reasons = append(res.Reasons, fmt.Sprintf("Leaves Rp %s in your Weekly Allowance.", formatIDR(res.WeeklyRemainingAfter)))

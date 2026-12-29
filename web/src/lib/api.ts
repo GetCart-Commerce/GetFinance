@@ -24,6 +24,7 @@ export interface Account {
   subtype: string;
   currency: string;
   monthly_budget_minor: number;
+  include_in_weekly_allowance?: boolean;
   sort_order?: number;
   is_archived: boolean;
   balance_minor: number;
@@ -88,6 +89,7 @@ export interface CategorySpend {
   name: string;
   spent_minor: number;
   monthly_budget_minor: number;
+  include_in_weekly_allowance: boolean;
 }
 
 export interface MemberContribution {
@@ -110,6 +112,7 @@ export interface LedgerSummary {
   monthly_expense_minor: number;
   monthly_surplus_minor: number;
   weekly_spent_minor: number;
+  weekly_excluded_spent_minor?: number;
   weekly_remaining_minor: number;
   monthly_remaining_minor: number;
   accounts: Account[];
@@ -122,6 +125,7 @@ export interface CheckResult {
   headline: string;
   reasons: string[];
   amount_minor: number;
+  counts_toward_weekly?: boolean;
   weekly_remaining_after_minor: number;
   monthly_remaining_after_minor: number;
   category_remaining_after_minor?: number;
@@ -466,7 +470,15 @@ export const api = {
   listLedgers: () => request<{ ledgers: Ledger[] }>('/api/v1/ledgers'),
   createFamilyWallet: (body: { name: string; base_currency?: string; weekly_allowance_minor?: number; monthly_expense_cap_minor?: number }) =>
     request<Ledger>('/api/v1/ledgers/family', { method: 'POST', body: JSON.stringify(body) }),
-  updateLedger: (ledgerId: string, body: { name?: string; weekly_allowance_minor?: number; monthly_expense_cap_minor?: number }) =>
+  updateLedger: (
+    ledgerId: string,
+    body: {
+      name?: string;
+      weekly_allowance_minor?: number;
+      monthly_expense_cap_minor?: number;
+      weekly_category_ids?: string[];
+    },
+  ) =>
     request<Ledger>(`/api/v1/ledgers/${ledgerId}`, { method: 'PATCH', body: JSON.stringify(body) }),
   listMembers: (ledgerId: string) =>
     request<{ members: { user_id: string; email: string; name: string; role: string; joined_at: string }[] }>(`/api/v1/ledgers/${ledgerId}/members`),
@@ -503,7 +515,11 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ account_ids: accountIds }),
     }),
-  updateAccount: (ledgerId: string, accountId: string, body: { name?: string; subtype?: string; monthly_budget_minor?: number }) =>
+  updateAccount: (
+    ledgerId: string,
+    accountId: string,
+    body: { name?: string; subtype?: string; monthly_budget_minor?: number; include_in_weekly_allowance?: boolean },
+  ) =>
     request<Account>(`/api/v1/ledgers/${ledgerId}/accounts/${accountId}`, { method: 'PATCH', body: JSON.stringify(body) }),
   reconcileAccount: (
     ledgerId: string,
@@ -514,7 +530,17 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  createAccount: (ledgerId: string, body: { name: string; account_type: string; subtype: string; currency: string; monthly_budget_minor?: number }) =>
+  createAccount: (
+    ledgerId: string,
+    body: {
+      name: string;
+      account_type: string;
+      subtype: string;
+      currency: string;
+      monthly_budget_minor?: number;
+      include_in_weekly_allowance?: boolean;
+    },
+  ) =>
     request<Account>(`/api/v1/ledgers/${ledgerId}/accounts`, { method: 'POST', body: JSON.stringify(body) }),
   listEntries: (ledgerId: string, params?: { month?: string; action?: string; q?: string; account_id?: string; goal_id?: string }) => {
     const qs = new URLSearchParams();

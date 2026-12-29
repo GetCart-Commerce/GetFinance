@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Sliders, Sparkles, KeyRound, Trash2, Copy, Check, LogOut, Terminal, Plug } from 'lucide-react';
-import { api, type AIConfig, type APIKeyItem, type Ledger, type User } from '../lib/api';
+import { api, type Account, type AIConfig, type APIKeyItem, type Ledger, type User } from '../lib/api';
 import { parseHumanAmountToMinor } from '../lib/format';
 import { Button, Card, Input, Select } from '../components/ui';
 
@@ -8,17 +8,27 @@ interface SettingsPageProps {
   user: User;
   ledgers: Ledger[];
   activeLedger: Ledger;
+  accounts: Account[];
   onRefreshAll: () => void;
   onLogout: () => void;
   onOpenConnections?: () => void;
 }
 
-export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogout, onOpenConnections }: SettingsPageProps) {
+export function SettingsPage({ user, ledgers, activeLedger, accounts, onRefreshAll, onLogout, onOpenConnections }: SettingsPageProps) {
   // Caps editor
   const [ledgerName, setLedgerName] = useState(activeLedger.name);
   const [weeklyCap, setWeeklyCap] = useState(String(Math.round(activeLedger.weekly_allowance_minor / 100)));
   const [monthlyCap, setMonthlyCap] = useState(String(Math.round(activeLedger.monthly_expense_cap_minor / 100)));
+  const [selectedWeeklyCatIds, setSelectedWeeklyCatIds] = useState<string[]>([]);
   const [capMsg, setCapMsg] = useState('');
+
+  const expenseCategories = useMemo(
+    () =>
+      accounts
+        .filter((a) => a.account_type === 'expense' && a.subtype !== 'family_transfer' && !a.is_archived)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [accounts],
+  );
 
   // Outbound BYOK AI
   const [aiProvider, setAiProvider] = useState<'openai' | 'gemini' | 'anthropic' | 'ollama'>('openai');
@@ -51,6 +61,14 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
   }, [activeLedger]);
 
   useEffect(() => {
+    setSelectedWeeklyCatIds(
+      expenseCategories
+        .filter((c) => c.include_in_weekly_allowance !== false)
+        .map((c) => c.id),
+    );
+  }, [expenseCategories]);
+
+  useEffect(() => {
     api
       .getAIConfig()
       .then((res) => {
@@ -73,12 +91,19 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
         name: ledgerName.trim(),
         weekly_allowance_minor: parseHumanAmountToMinor(weeklyCap),
         monthly_expense_cap_minor: parseHumanAmountToMinor(monthlyCap),
+        weekly_category_ids: expenseCategories.length > 0 ? selectedWeeklyCatIds : undefined,
       });
       setCapMsg('Ledger caps saved.');
       onRefreshAll();
     } catch (err) {
       setCapMsg(err instanceof Error ? err.message : 'Failed to update ledger');
     }
+  };
+
+  const toggleWeeklyCategory = (id: string) => {
+    setSelectedWeeklyCatIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
   };
 
   const handleSaveAI = async (e: React.FormEvent) => {
@@ -231,6 +256,59 @@ export function SettingsPage({ user, ledgers, activeLedger, onRefreshAll, onLogo
             />
           </div>
         </div>
+
+        {expenseCategories.length > 0 && (
+          <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  Categories Counted in Weekly Allowance ({selectedWeeklyCatIds.length} of {expenseCategories.length})
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Unchecked categories (e.g. bills, family support, subscriptions) only count toward your Monthly Expense Cap.
+                </p>
+              </div>
+              {activeLedger.role === 'owner' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedWeeklyCatIds(
+                      selectedWeeklyCatIds.length === expenseCategories.length
+                        ? []
+                        : expenseCategories.map((c) => c.id),
+                    )
+                  }
+                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline shrink-0 cursor-pointer"
+                >
+                  {selectedWeeklyCatIds.length === expenseCategories.length ? 'Unselect all' : 'Select all'}
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {expenseCategories.map((cat) => {
+                const included = selectedWeeklyCatIds.includes(cat.id);
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    disabled={activeLedger.role !== 'owner'}
+                    aria-pressed={included}
+                    onClick={() => toggleWeeklyCategory(cat.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer disabled:cursor-default ${
+                      included
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
+                        : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {included && <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />}
+                    <span>{cat.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {activeLedger.role === 'owner' && (
           <Button type="submit" variant="primary" size="sm">
             Save Guardrail Caps

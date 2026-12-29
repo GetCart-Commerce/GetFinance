@@ -394,6 +394,7 @@ export function App() {
             month={month}
             loadError={loadError}
             onRetry={loadLedgerData}
+            onRefreshAll={handleRefreshAll}
             onChangeMonth={setMonth}
             onOpenAffordability={() => setAffordabilityOpen(true)}
             onOpenQuickAdd={() => setQuickAddOpen(true)}
@@ -495,6 +496,7 @@ export function App() {
               user={user}
               ledgers={ledgers}
               activeLedger={activeLedger}
+              accounts={accounts}
               onRefreshAll={handleRefreshAll}
               onLogout={handleLogout}
               onOpenConnections={() => setActiveTab('connections')}

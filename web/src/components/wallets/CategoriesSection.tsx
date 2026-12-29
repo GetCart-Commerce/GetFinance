@@ -26,6 +26,7 @@ export function CategoriesSection({
   const [expEditId, setExpEditId] = useState<string | null>(null);
   const [expEditName, setExpEditName] = useState('');
   const [expEditCap, setExpEditCap] = useState('');
+  const [expEditInWeekly, setExpEditInWeekly] = useState(true);
   const [expBusy, setExpBusy] = useState(false);
   const [expErr, setExpErr] = useState('');
 
@@ -33,6 +34,7 @@ export function CategoriesSection({
     setExpEditId(a.id);
     setExpEditName(a.name);
     setExpEditCap(a.monthly_budget_minor > 0 ? String(Math.round(a.monthly_budget_minor / 100)) : '');
+    setExpEditInWeekly(a.include_in_weekly_allowance !== false);
     setExpErr('');
   };
 
@@ -50,6 +52,7 @@ export function CategoriesSection({
       await api.updateAccount(activeLedger.id, a.id, {
         name: trimmed,
         monthly_budget_minor: capMinor,
+        include_in_weekly_allowance: expEditInWeekly,
       });
       setExpEditId(null);
       onRefreshAll();
@@ -139,7 +142,7 @@ export function CategoriesSection({
                 Expense Categories &amp; Monthly Budgets ({expenseAccounts.length})
               </h2>
               <p className="text-xs text-muted">
-                Rename categories, adjust monthly spending caps, or archive unused ones
+                Rename categories, adjust monthly caps, or toggle weekly allowance inclusion
               </p>
             </div>
           </div>
@@ -167,20 +170,33 @@ export function CategoriesSection({
                 {expenseAccounts.map((cat) => {
                   const isEditingCat = expEditId === cat.id;
                   const canArchive = cat.balance_minor === 0 && cat.base_balance_minor === 0;
+                  const inWeekly = cat.include_in_weekly_allowance !== false && cat.subtype !== 'family_transfer';
                   const nameId = `exp-name-${cat.id}`;
                   const capId = `exp-cap-${cat.id}`;
+                  const weeklyId = `exp-weekly-${cat.id}`;
                   return (
                     <div key={cat.id} className="py-2.5 space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => onInspectAccount?.(cat.id)}
-                            className="text-left text-sm font-semibold text-ink hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline truncate block max-w-full cursor-pointer"
-                            title="View transactions in this category"
-                          >
-                            {cat.name}
-                          </button>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => onInspectAccount?.(cat.id)}
+                              className="text-left text-sm font-semibold text-ink hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline truncate max-w-full cursor-pointer"
+                              title="View transactions in this category"
+                            >
+                              {cat.name}
+                            </button>
+                            <span
+                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
+                                inWeekly
+                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                              }`}
+                            >
+                              {inWeekly ? 'Weekly' : 'Monthly only'}
+                            </span>
+                          </div>
                           <div className="text-xs text-muted tabular-nums">
                             {cat.monthly_budget_minor > 0
                               ? `Cap: ${formatMinor(cat.monthly_budget_minor, ccy)} / mo`
@@ -236,6 +252,21 @@ export function CategoriesSection({
                               />
                             </div>
                           </div>
+                          {cat.subtype !== 'family_transfer' && (
+                            <label
+                              htmlFor={weeklyId}
+                              className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer pt-0.5"
+                            >
+                              <input
+                                id={weeklyId}
+                                type="checkbox"
+                                checked={expEditInWeekly}
+                                onChange={(e) => setExpEditInWeekly(e.target.checked)}
+                                className="rounded accent-emerald-600"
+                              />
+                              <span>Count in Weekly Safe-to-Spend Allowance (uncheck for recurring/fixed bills)</span>
+                            </label>
+                          )}
                           <div className="flex items-center justify-between gap-2">
                             <Button
                               variant="danger"

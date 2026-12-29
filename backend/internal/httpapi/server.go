@@ -595,15 +595,16 @@ func (s *Server) handleUpdateLedger(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Name                   string `json:"name"`
-		WeeklyAllowanceMinor   int64  `json:"weekly_allowance_minor"`
-		MonthlyExpenseCapMinor int64  `json:"monthly_expense_cap_minor"`
+		Name                   string       `json:"name"`
+		WeeklyAllowanceMinor   int64        `json:"weekly_allowance_minor"`
+		MonthlyExpenseCapMinor int64        `json:"monthly_expense_cap_minor"`
+		WeeklyCategoryIDs      *[]uuid.UUID `json:"weekly_category_ids"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	l, err := s.ledgerSvc.UpdateLedgerCaps(r.Context(), lid, in.WeeklyAllowanceMinor, in.MonthlyExpenseCapMinor, in.Name)
+	l, err := s.ledgerSvc.UpdateLedgerCaps(r.Context(), lid, in.WeeklyAllowanceMinor, in.MonthlyExpenseCapMinor, in.Name, in.WeeklyCategoryIDs)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -756,17 +757,18 @@ func (s *Server) handleCreateAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Name               string `json:"name"`
-		AccountType        string `json:"account_type"`
-		Subtype            string `json:"subtype"`
-		Currency           string `json:"currency"`
-		MonthlyBudgetMinor int64  `json:"monthly_budget_minor"`
+		Name                     string `json:"name"`
+		AccountType              string `json:"account_type"`
+		Subtype                  string `json:"subtype"`
+		Currency                 string `json:"currency"`
+		MonthlyBudgetMinor       int64  `json:"monthly_budget_minor"`
+		IncludeInWeeklyAllowance *bool  `json:"include_in_weekly_allowance"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	a, err := s.ledgerSvc.CreateAccount(r.Context(), lid, in.Name, in.AccountType, in.Subtype, in.Currency, in.MonthlyBudgetMinor)
+	a, err := s.ledgerSvc.CreateAccount(r.Context(), lid, in.Name, in.AccountType, in.Subtype, in.Currency, in.MonthlyBudgetMinor, in.IncludeInWeeklyAllowance)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

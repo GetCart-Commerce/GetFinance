@@ -532,7 +532,7 @@ func (s *Service) HandleMCP(ctx context.Context, user auth.User, apiKey *auth.AP
 				{"name": "list_accounts", "description": "List accounts and categories inside a ledger.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}}}},
 				{"name": "get_balance_sheet", "description": "Get real-time accounts, assets, liabilities, and net worth for a ledger.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "month": map[string]any{"type": "string"}}}},
 				{"name": "get_spending_summary", "description": "Get monthly income, expenses by category, and weekly allowance remaining.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "month": map[string]any{"type": "string"}}}},
-				{"name": "check_affordability", "description": "Run deterministic pre-spend affordability check before buying an item.", "inputSchema": map[string]any{"type": "object", "required": []string{"amount_idr"}, "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "amount_idr": map[string]any{"type": "number"}, "item_name": map[string]any{"type": "string"}}}},
+				{"name": "check_affordability", "description": "Run deterministic pre-spend affordability check before buying an item.", "inputSchema": map[string]any{"type": "object", "required": []string{"amount_idr"}, "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "amount_idr": map[string]any{"type": "number"}, "item_name": map[string]any{"type": "string"}, "category_name": map[string]any{"type": "string"}}}},
 				{"name": "log_expense", "description": "Record a balanced double-entry spend journal entry.", "inputSchema": map[string]any{"type": "object", "required": []string{"amount_idr", "merchant"}, "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "amount_idr": map[string]any{"type": "number"}, "merchant": map[string]any{"type": "string"}, "category_name": map[string]any{"type": "string"}, "account_name": map[string]any{"type": "string"}, "tx_date": map[string]any{"type": "string"}}}},
 				{"name": "record_entry", "description": "Record any balanced journal entry (spend, income, move, split, sync) using account names.", "inputSchema": map[string]any{"type": "object", "required": []string{"ux_action", "amount_idr", "from_account_name", "to_account_name", "merchant"}, "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}, "ux_action": map[string]any{"type": "string", "enum": []string{"spend", "income", "move", "split", "sync"}}, "amount_idr": map[string]any{"type": "number"}, "from_account_name": map[string]any{"type": "string"}, "to_account_name": map[string]any{"type": "string"}, "merchant": map[string]any{"type": "string"}, "description": map[string]any{"type": "string"}, "tx_date": map[string]any{"type": "string"}}}},
 				{"name": "list_instruments", "description": "List supported currencies and investment instruments (fiat, crypto, gold in gr, stocks in lots, funds) with unit label and decimals.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"ledger_id": map[string]any{"type": "string"}}}},
@@ -647,10 +647,11 @@ func (s *Service) callMCPTool(ctx context.Context, user auth.User, apiKey *auth.
 
 	case "check_affordability":
 		var a struct {
-			LedgerID  string  `json:"ledger_id"`
-			AmountIDR float64 `json:"amount_idr"`
-			ItemName  string  `json:"item_name"`
-			Month     string  `json:"month"`
+			LedgerID     string  `json:"ledger_id"`
+			AmountIDR    float64 `json:"amount_idr"`
+			ItemName     string  `json:"item_name"`
+			CategoryName string  `json:"category_name"`
+			Month        string  `json:"month"`
 		}
 		if err := json.Unmarshal(rawArgs, &a); err != nil || a.AmountIDR <= 0 {
 			return nil, errors.New("amount_idr must be positive")
@@ -659,9 +660,22 @@ func (s *Service) callMCPTool(ctx context.Context, user auth.User, apiKey *auth.
 		if err != nil {
 			return nil, err
 		}
+		var catID *uuid.UUID
+		if strings.TrimSpace(a.CategoryName) != "" {
+			if accts, err := s.ledgerSvc.ListAccounts(ctx, lid); err == nil {
+				for _, ac := range accts {
+					if ac.AccountType == "expense" && strings.EqualFold(ac.Name, strings.TrimSpace(a.CategoryName)) {
+						id := ac.ID
+						catID = &id
+						break
+					}
+				}
+			}
+		}
 		return s.advisorSvc.CheckAffordability(ctx, lid, user.ID, a.Month, advisor.CheckRequest{
-			AmountMinor: int64(math.Round(a.AmountIDR * 100)),
-			ItemName:    a.ItemName,
+			AmountMinor:       int64(math.Round(a.AmountIDR * 100)),
+			CategoryAccountID: catID,
+			ItemName:          a.ItemName,
 		})
 
 	case "log_expense":
