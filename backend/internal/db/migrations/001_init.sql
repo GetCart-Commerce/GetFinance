@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS ledgers (
     name TEXT NOT NULL,
     kind TEXT NOT NULL CHECK (kind IN ('personal', 'family')),
     base_currency TEXT NOT NULL DEFAULT 'IDR',
-    monthly_expense_cap_minor BIGINT NOT NULL DEFAULT 990000000, -- Rp 9,900,000.00 (minor unit = 1/100)
+    monthly_expense_cap_minor BIGINT NOT NULL DEFAULT 1000000000, -- Rp 10,000,000.00 (minor unit = 1/100)
     weekly_allowance_minor BIGINT NOT NULL DEFAULT 100000000,    -- Rp 1,000,000.00
     created_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -142,17 +142,17 @@ CREATE INDEX IF NOT EXISTS idx_goals_ledger ON goals(ledger_id);
 
 CREATE TABLE IF NOT EXISTS planner_profiles (
     ledger_id UUID PRIMARY KEY REFERENCES ledgers(id) ON DELETE CASCADE,
-    current_salary_minor BIGINT NOT NULL DEFAULT 1255000000,
-    target_salary_minor BIGINT NOT NULL DEFAULT 2200000000,
-    side_income_minor BIGINT NOT NULL DEFAULT 1000000000,
+    current_salary_minor BIGINT NOT NULL DEFAULT 1500000000,
+    target_salary_minor BIGINT NOT NULL DEFAULT 2500000000,
+    side_income_minor BIGINT NOT NULL DEFAULT 500000000,
     partner_income_minor BIGINT NOT NULL DEFAULT 0,
-    expense_cap_minor BIGINT NOT NULL DEFAULT 990000000,
+    expense_cap_minor BIGINT NOT NULL DEFAULT 1000000000,
     goal_split_pct INT NOT NULL DEFAULT 80,
     parallel_split_pct INT NOT NULL DEFAULT 20,
-    house_price_minor BIGINT NOT NULL DEFAULT 150000000000,
+    house_price_minor BIGINT NOT NULL DEFAULT 100000000000,
     house_dp_pct INT NOT NULL DEFAULT 20,
     house_closing_pct INT NOT NULL DEFAULT 7,
-    wedding_target_minor BIGINT NOT NULL DEFAULT 25000000000,
+    wedding_target_minor BIGINT NOT NULL DEFAULT 20000000000,
     target_horizon_months INT NOT NULL DEFAULT 24,
     max_dsr_pct INT NOT NULL DEFAULT 35,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

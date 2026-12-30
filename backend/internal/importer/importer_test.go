@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leroymichael/get-finance/backend/internal/importer"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/importer"
 )
 
 func TestAllRealBankPDFsReconcileToZero(t *testing.T) {

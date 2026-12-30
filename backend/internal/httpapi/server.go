@@ -18,14 +18,14 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/leroymichael/get-finance/backend/internal/advisor"
-	"github.com/leroymichael/get-finance/backend/internal/agent"
-	"github.com/leroymichael/get-finance/backend/internal/ai"
-	"github.com/leroymichael/get-finance/backend/internal/auth"
-	"github.com/leroymichael/get-finance/backend/internal/connectors"
-	"github.com/leroymichael/get-finance/backend/internal/importer"
-	"github.com/leroymichael/get-finance/backend/internal/ledger"
-	"github.com/leroymichael/get-finance/backend/internal/scheduler"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/advisor"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/agent"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ai"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/auth"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/connectors"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/importer"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ledger"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/scheduler"
 )
 
 type ctxKey string

@@ -11,10 +11,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/leroymichael/get-finance/backend/internal/ai"
-	"github.com/leroymichael/get-finance/backend/internal/connectors"
-	"github.com/leroymichael/get-finance/backend/internal/ledger"
-	"github.com/leroymichael/get-finance/backend/internal/scheduler"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ai"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/connectors"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ledger"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/scheduler"
 )
 
 const (

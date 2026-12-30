@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/leroymichael/get-finance/backend/internal/auth"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/auth"
 )
 
 const FXScale = int64(1_000_000)
@@ -197,7 +197,7 @@ func (s *Service) ProvisionPersonalLedger(ctx context.Context, tx pgx.Tx, user a
 	var ledgerID uuid.UUID
 	err := tx.QueryRow(ctx, `
 		INSERT INTO ledgers (name, kind, base_currency, monthly_expense_cap_minor, weekly_allowance_minor, created_by)
-		VALUES ($1, 'personal', 'IDR', 990000000, 100000000, $2)
+		VALUES ($1, 'personal', 'IDR', 1000000000, 100000000, $2)
 		RETURNING id
 	`, "Personal", user.ID).Scan(&ledgerID)
 	if err != nil {
@@ -240,13 +240,13 @@ func (s *Service) seedDefaultAccountsAndGoals(ctx context.Context, tx pgx.Tx, le
 		{"Side / Freelance Income", "income", "freelance", "IDR", 0, true},
 		{"Cashback & Interest", "income", "interest", "IDR", 0, true},
 		// Simplified Expense Categories (8 core buckets: discretionary included in weekly allowance, fixed/recurring excluded by default)
-		{"Food & Dining", "expense", "category", "IDR", 220000000, true},
+		{"Food & Dining", "expense", "category", "IDR", 200000000, true},
 		{"Transport & Fuel", "expense", "category", "IDR", 150000000, true},
-		{"Shopping & Retail", "expense", "category", "IDR", 60000000, true},
-		{"Bills & Utilities", "expense", "category", "IDR", 50000000, false},
-		{"Family Support & Insurance", "expense", "category", "IDR", 355500000, false},
+		{"Shopping & Retail", "expense", "category", "IDR", 100000000, true},
+		{"Bills & Utilities", "expense", "category", "IDR", 100000000, false},
+		{"Family Support & Insurance", "expense", "category", "IDR", 200000000, false},
 		{"Subscriptions & Tech", "expense", "category", "IDR", 50000000, false},
-		{"Health & Grooming", "expense", "category", "IDR", 25000000, true},
+		{"Health & Grooming", "expense", "category", "IDR", 50000000, true},
 		{"Entertainment & Misc", "expense", "category", "IDR", 50000000, true},
 	}
 
@@ -280,10 +280,10 @@ func (s *Service) seedDefaultAccountsAndGoals(ctx context.Context, tx pgx.Tx, le
 			yieldBps                  int
 			acctNames                 []string
 		}{
-			{"Emergency Fund (6x Expenses)", "emergency", "low", "IDR Money Market Fund (RDPU, T+2)", 5940000000, 500, []string{"Emergency Fund (RDPU)"}},
-			{"Wedding Fund", "wedding", "low", "IDR RDPU / Short-Term Deposito", 25000000000, 500, []string{"Wedding Fund (RDPU)"}},
-			{"House DP + Closing (Rp 1.5B)", "house_dp", "low", "Retail SBN (ORI/SR/SBR/ST) + RDPU", 40500000000, 580, []string{"House DP & Closing (SBN)"}},
-			{"Parallel Portfolio (Low-Mod Risk)", "parallel_portfolio", "low_moderate", "75% RDPT Bond Fund + 25% Broad Index / Gold", 15000000000, 750, []string{"Parallel Portfolio (RDPT/Index)", "Gold Holdings"}},
+			{"Emergency Fund (6x Expenses)", "emergency", "low", "IDR Money Market Fund (RDPU, T+2)", 6000000000, 500, []string{"Emergency Fund (RDPU)"}},
+			{"Wedding Fund", "wedding", "low", "IDR RDPU / Short-Term Deposito", 20000000000, 500, []string{"Wedding Fund (RDPU)"}},
+			{"House DP + Closing (Rp 1.0B)", "house_dp", "low", "Retail SBN (ORI/SR/SBR/ST) + RDPU", 27000000000, 580, []string{"House DP & Closing (SBN)"}},
+			{"Parallel Portfolio (Low-Mod Risk)", "parallel_portfolio", "low_moderate", "75% RDPT Bond Fund + 25% Broad Index / Gold", 10000000000, 750, []string{"Parallel Portfolio (RDPT/Index)", "Gold Holdings"}},
 		}
 		for _, g := range goalSeeds {
 			linked := make([]uuid.UUID, 0, len(g.acctNames))

@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/leroymichael/get-finance/backend/internal/ledger"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ledger"
 )
 
 type CheckRequest struct {
@@ -154,7 +154,7 @@ func (s *Service) CheckAffordability(ctx context.Context, ledgerID, userID uuid.
 	netLiquidAfter := sum.LiquidCashMinor - sum.TotalLiabilitiesMinor - req.AmountMinor
 	capBase := sum.Ledger.MonthlyExpenseCapMinor
 	if capBase <= 0 {
-		capBase = 990000000
+		capBase = 1000000000
 	}
 	res.LiquidRunwayMonths = math.Round((float64(netLiquidAfter)/float64(capBase))*100) / 100
 	if res.LiquidRunwayMonths < 1.0 {

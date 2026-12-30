@@ -8,8 +8,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/leroymichael/get-finance/backend/internal/agent"
-	"github.com/leroymichael/get-finance/backend/internal/scheduler"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/agent"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/scheduler"
 )
 
 func (s *Server) handleListAgentConversations(w http.ResponseWriter, r *http.Request) {

@@ -17,10 +17,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/leroymichael/get-finance/backend/internal/advisor"
-	"github.com/leroymichael/get-finance/backend/internal/auth"
-	"github.com/leroymichael/get-finance/backend/internal/importer"
-	"github.com/leroymichael/get-finance/backend/internal/ledger"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/advisor"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/auth"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/importer"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ledger"
 )
 
 type ProviderConfig struct {

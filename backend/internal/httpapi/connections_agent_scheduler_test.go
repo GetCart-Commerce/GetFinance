@@ -9,10 +9,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/leroymichael/get-finance/backend/internal/agent"
-	"github.com/leroymichael/get-finance/backend/internal/connectors"
-	"github.com/leroymichael/get-finance/backend/internal/ledger"
-	"github.com/leroymichael/get-finance/backend/internal/scheduler"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/agent"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/connectors"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ledger"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/scheduler"
 )
 
 func TestConnectionsAgentAndStrictSchedulerAccessBoundary(t *testing.T) {
