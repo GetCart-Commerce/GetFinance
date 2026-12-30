@@ -3,9 +3,9 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PGDATA="${PGDATA:-$ROOT_DIR/.pgdata}"
-PGRUN="$PGDATA/run"
-PGLOG="$PGDATA/postgres.log"
 PGPORT="${PGPORT:-5439}"
+PGRUN="${PGRUN:-/tmp/getfinance-pg-$PGPORT}"
+PGLOG="$PGDATA/postgres.log"
 PGUSER_APP="${PGUSER_APP:-getfinance}"
 PGPASS_APP="${PGPASS_APP:-getfinance}"
 PGDB_APP="${PGDB_APP:-getfinance}"
