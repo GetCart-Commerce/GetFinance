@@ -6,7 +6,8 @@ web/node_modules/
 web/tsconfig.tsbuildinfo
 *.log
 
-# Env & local secrets
+# Local database & env
+.pgdata/
 .env
 .env.local
 

@@ -20,6 +20,26 @@ docker compose up -d --build
 
 3. Open `http://localhost:8080` (or your Coolify HTTPS domain for full Android/iOS PWA installability).
 
+## Local Development (Without Docker)
+
+If you have Go, Node.js, and PostgreSQL installed locally, you can run the full stack without Docker:
+
+```bash
+# Start local PostgreSQL (port 5439), Go backend (port 8080), and Vite dev server (port 5173)
+make dev
+
+# Or build the frontend and serve everything from the Go backend on http://localhost:8080
+make dev-static
+
+# Run backend + frontend test suites against the local PostgreSQL instance
+make test
+
+# Stop the local PostgreSQL cluster
+make down
+```
+
+The runner script (`scripts/dev-local.sh`) initializes a project-local PostgreSQL cluster in `.pgdata/` (no root/sudo required), creates the `getfinance` and `getfinance_test` databases automatically, and uses `-mod=vendor` automatically if `backend/vendor/` is present.
+
 ### Environment Variables
 
 See [`.env.example`](.env.example). Key variables:
