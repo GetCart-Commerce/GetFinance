@@ -129,7 +129,7 @@ export function Layout({
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col md:flex-row">
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-transparent dark:text-slate-100 flex flex-col md:flex-row">
       {/* Desktop / Tablet Sidebar Rail */}
       <aside className="hidden md:flex md:flex-col md:w-64 md:fixed md:inset-y-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 z-30">
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
@@ -271,7 +271,7 @@ export function Layout({
       {/* Main Content Area */}
       <div className="flex-1 md:pl-64 flex flex-col min-h-screen">
         {/* Mobile Sticky Top Bar */}
-        <header className="sticky top-0 z-20 safe-top bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+        <header className="sticky top-0 z-20 safe-top bg-white/85 dark:bg-[#121318]/75 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800">
           <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
             {/* Mobile Ledger Switcher Pill */}
             <div className="relative md:hidden">
@@ -435,60 +435,69 @@ export function Layout({
           {children}
         </main>
 
-        {/* Mobile Bottom Tab Bar with Elevated Center Quick-Add Button */}
-        <nav aria-label="Mobile navigation" className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 safe-bottom">
-          <div className="grid grid-cols-5 items-center h-16 px-1">
-            {navItems.slice(0, 2).map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => onSelectTab(item.key)}
-                  className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium cursor-pointer ${
-                    active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
+        {/* Mobile Floating Liquid Glass Bottom Dock */}
+        <div className="md:hidden fixed inset-x-0 bottom-0 z-30 pointer-events-none px-3 pb-[max(env(safe-area-inset-bottom,0px),0.75rem)]">
+          <nav
+            aria-label="Mobile navigation"
+            className="pointer-events-auto max-w-md mx-auto gf-liquid-dock rounded-full px-2 py-1.5"
+          >
+            <div className="grid grid-cols-5 items-center">
+              {navItems.slice(0, 2).map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => onSelectTab(item.key)}
+                    className={`min-h-11 flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-[11px] font-medium transition cursor-pointer ${
+                      active
+                        ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
 
-            {/* Center Elevated + Action */}
-            <div className="flex justify-center -mt-6">
-              <button
-                type="button"
-                onClick={onOpenQuickAdd}
-                aria-label="Quick Add Entry"
-                className="w-14 h-14 rounded-2xl bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white shadow-lg shadow-emerald-700/30 flex items-center justify-center ring-4 ring-slate-50 dark:ring-slate-950 transition cursor-pointer"
-              >
-                <Plus className="w-7 h-7 stroke-[2.5]" />
-              </button>
+              {/* Center Circular Liquid Glass + Action */}
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={onOpenQuickAdd}
+                  aria-label="Quick Add Entry"
+                  className="w-12 h-12 rounded-full gf-liquid-fab active:scale-95 text-white flex items-center justify-center transition cursor-pointer"
+                >
+                  <Plus className="w-6 h-6 stroke-[2.5]" />
+                </button>
+              </div>
+
+              {navItems.slice(2, 4).map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => onSelectTab(item.key)}
+                    className={`min-h-11 flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-[11px] font-medium transition cursor-pointer ${
+                      active
+                        ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
-
-            {navItems.slice(2, 4).map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => onSelectTab(item.key)}
-                  className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium cursor-pointer ${
-                    active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+          </nav>
+        </div>
       </div>
     </div>
   );

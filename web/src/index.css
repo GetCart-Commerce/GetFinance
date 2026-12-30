@@ -31,24 +31,24 @@
 
   html.dark {
     color-scheme: dark;
-    --gf-bg-canvas: #09090b;
-    --gf-bg-surface: #111113;
-    --gf-text-primary: #f4f4f5;
-    --gf-text-muted: #9a9aa3;
-    --gf-placeholder: #9a9aa3;
+    --gf-bg-canvas: #090a0c;
+    --gf-bg-surface: #15161b;
+    --gf-text-primary: #f6f7fa;
+    --gf-text-muted: #a1a3b0;
+    --gf-placeholder: #a1a3b0;
     --gf-accent: #059669;
     --gf-accent-hover: #047857;
-    /* Obsidian Carbon neutral graphite ramp for dark:*-slate-* utilities */
-    --color-slate-950: #09090b;
-    --color-slate-900: #111113;
-    --color-slate-800: #19191c;
-    --color-slate-700: #2e2e34;
-    --color-slate-600: #3f3f46;
-    --color-slate-500: #71717a;
-    --color-slate-400: #9a9aa3;
-    --color-slate-300: #d4d4d8;
-    --color-slate-200: #e4e4e7;
-    --color-slate-100: #f4f4f5;
+    /* Liquid Carbon neutral graphite ramp (OLED-safe separation) */
+    --color-slate-950: #090a0c;
+    --color-slate-900: #15161b;
+    --color-slate-800: #21222a;
+    --color-slate-700: #333540;
+    --color-slate-600: #4b4d5a;
+    --color-slate-500: #767988;
+    --color-slate-400: #a1a3b0;
+    --color-slate-300: #d8dae3;
+    --color-slate-200: #e7e8ee;
+    --color-slate-100: #f6f7fa;
     --color-slate-50: #fafafa;
     background-color: var(--gf-bg-canvas);
   }
@@ -57,6 +57,15 @@
     font-family: var(--font-sans);
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  html.dark body {
+    background-color: #090a0c;
+    background-image:
+      radial-gradient(65% 40% at 18% 0%, rgba(16, 185, 129, 0.085) 0%, transparent 70%),
+      radial-gradient(50% 35% at 88% 8%, rgba(255, 255, 255, 0.045) 0%, transparent 68%),
+      radial-gradient(55% 28% at 50% 98%, rgba(16, 185, 129, 0.10) 0%, transparent 68%);
+    background-attachment: fixed;
   }
 
   h1, h2, h3 {
@@ -74,6 +83,78 @@
   .dark select option, .dark select optgroup {
     background-color: var(--gf-bg-surface);
     color: var(--gf-text-primary);
+  }
+}
+
+/* Subtle Liquid Carbon glass borders & specular highlights in dark mode */
+html.dark .dark\:border-slate-800 {
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+html.dark .dark\:border-slate-700 {
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+html.dark .rounded-3xl.dark\:bg-slate-900,
+html.dark .rounded-3xl.bg-surface {
+  background: linear-gradient(180deg, rgba(32, 34, 42, 0.72) 0%, rgba(20, 21, 26, 0.84) 100%);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.11), 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
+/* Floating Liquid Glass mobile bottom navigation dock */
+.gf-liquid-dock {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
+    0 12px 32px -10px rgba(15, 23, 42, 0.16);
+}
+
+html.dark .gf-liquid-dock {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
+  backdrop-filter: blur(32px) saturate(190%) brightness(1.08);
+  -webkit-backdrop-filter: blur(32px) saturate(190%) brightness(1.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.30),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.06),
+    0 16px 38px -12px rgba(0, 0, 0, 0.72);
+}
+
+.gf-liquid-fab {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.96) 0%, rgba(5, 150, 105, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.38),
+    0 8px 22px rgba(16, 185, 129, 0.42);
+}
+
+.gf-liquid-fab:hover {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 1) 0%, rgba(4, 120, 87, 1) 100%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html.dark .rounded-3xl.dark\:bg-slate-900,
+  html.dark .rounded-3xl.bg-surface {
+    background: #15161b;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .gf-liquid-dock {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  html.dark .gf-liquid-dock {
+    background: #1c1e26;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }
 
