@@ -314,7 +314,7 @@ export function AgentPage({
   const activeConnCount = connections.filter((c) => c.status === 'connected').length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -407,14 +407,14 @@ export function AgentPage({
 
       {/* TAB 1: CHAT */}
       {tab === 'chat' && (
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4 min-w-0 overflow-hidden">
           {/* Top Bar: Conversations + Mode */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 w-full sm:flex-1 sm:max-w-sm">
               <select
                 value={activeConvId}
                 onChange={(e) => selectConversation(e.target.value)}
-                className="flex-1 max-w-xs rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
+                className="flex-1 min-w-0 w-full truncate rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
               >
                 <option value="">New Conversation</option>
                 {conversations.map((c) => (
@@ -427,7 +427,7 @@ export function AgentPage({
                 type="button"
                 onClick={() => selectConversation('')}
                 title="Start new conversation"
-                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="shrink-0 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -436,19 +436,19 @@ export function AgentPage({
                   type="button"
                   onClick={handleDeleteConversation}
                   title="Delete conversation"
-                  className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-950 text-rose-600 dark:text-rose-400 cursor-pointer"
+                  className="shrink-0 p-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-950 text-rose-600 dark:text-rose-400 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">Import Mode:</span>
+            <div className="flex items-center justify-between sm:justify-end gap-2 text-xs min-w-0 shrink-0">
+              <span className="text-slate-500 dark:text-slate-400 font-medium shrink-0">Import Mode:</span>
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value as 'review_queue' | 'auto_post')}
-                className="rounded-xl px-2.5 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
+                className="min-w-0 rounded-xl px-2.5 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
               >
                 <option value="review_queue">Review Queue (Safe)</option>
                 <option value="auto_post">Auto-Post to Ledger</option>
@@ -526,7 +526,7 @@ export function AgentPage({
                     </div>
                   ) : (
                     <div className="w-full sm:w-auto max-w-full sm:max-w-2xl min-w-0 space-y-1">
-                      <div className="rounded-2xl px-4 py-3 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200/70 dark:border-slate-700">
+                      <div className="rounded-2xl px-4 py-3 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200/70 dark:border-slate-700 min-w-0 overflow-hidden">
                         <ChatMarkdown content={m.content} />
                       </div>
                       <div className="flex items-center gap-2 pl-1">
@@ -589,7 +589,7 @@ export function AgentPage({
               e.preventDefault();
               handleSend();
             }}
-            className="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800"
+            className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 min-w-0"
           >
             <input
               type="text"
@@ -597,12 +597,12 @@ export function AgentPage({
               onChange={(e) => setDraft(e.target.value)}
               disabled={!canEdit || sending}
               placeholder={canEdit ? 'Ask the AI Agent to scrape Gmail, audit spending, or create a schedule...' : 'Viewer role cannot send chat actions'}
-              className="flex-1 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
+              className="flex-1 min-w-0 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
             <button
               type="submit"
               disabled={!canEdit || sending || !draft.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Send</span>
