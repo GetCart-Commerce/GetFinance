@@ -82,6 +82,10 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     localStorage.setItem('gf_theme', dark ? 'dark' : 'light');
+    const color = dark ? '#09090b' : '#f8fafc';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((el) => {
+      el.setAttribute('content', color);
+    });
   }, [dark]);
 
   const showToast = useCallback((msg: string) => {

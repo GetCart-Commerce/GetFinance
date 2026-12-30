@@ -14,7 +14,7 @@ export default defineConfig({
         name: 'GetFinance',
         short_name: 'GetFinance',
         description: 'Simple personal and family double-entry finance with pre-spend guardrails and parallel wealth planning.',
-        theme_color: '#020617',
+        theme_color: '#09090b',
         background_color: '#f8fafc',
         display: 'standalone',
         orientation: 'any',

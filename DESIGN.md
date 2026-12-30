@@ -6,15 +6,17 @@ Clean, restrained **Operate-mode** financial interface built on crisp slate neut
 ## Color Roles & Semantic Tokens
 Defined in [web/src/index.css](web/src/index.css):
 
-| Role | Light | Dark | Usage |
+| Role | Light | Dark (Obsidian Carbon) | Usage |
 |---|---|---|---|
-| Canvas (`--gf-bg-canvas`) | `#f8fafc` (`slate-50`) | `#020617` (`slate-950`) | Page background, PWA/browser `theme-color` |
-| Surface (`--gf-bg-surface`) | `#ffffff` (`white`) | `#0f172a` (`slate-900`) | Cards, sidebar, modals, sheets |
-| Primary Text (`--gf-text-primary`) | `#0f172a` (`slate-900`) | `#f1f5f9` (`slate-100`) | Headings, primary amounts, active labels |
-| Muted Text (`--gf-text-muted`) | `#475569` (`slate-600`) | `#94a3b8` (`slate-400`) | Captions, secondary labels, timestamps (≥4.5:1 AA) |
-| Input Placeholder (`--gf-placeholder`) | `#475569` (`slate-600`) | `#94a3b8` (`slate-400`) | Form placeholders (≥4.5:1 AA) |
-| Primary Action (`--gf-accent`) | `#047857` (`emerald-700`) | `#047857` (`emerald-700`) | Primary filled buttons with `#ffffff` text (>5.3:1 AA) |
-| Primary Hover (`--gf-accent-hover`) | `#065f46` (`emerald-800`) | `#065f46` (`emerald-800`) | Primary button hover state |
+| Canvas (`--gf-bg-canvas`) | `#f8fafc` (`slate-50`) | `#09090b` (carbon-950) | Page background, PWA/browser `theme-color` |
+| Surface (`--gf-bg-surface`) | `#ffffff` (`white`) | `#111113` (carbon-900) | Cards, sidebar, modals, sheets |
+| Elevated (`dark:bg-slate-800`) | `#f1f5f9` (`slate-100`) | `#19191c` (carbon-800) | Inputs, nested cards, assistant chat bubbles |
+| Control Border (`dark:border-slate-700`) | `#e2e8f0` (`slate-200`) | `#2e2e34` (carbon-700) | Input/table borders, subtle dividers |
+| Primary Text (`--gf-text-primary`) | `#0f172a` (`slate-900`) | `#f4f4f5` (carbon-100) | Headings, primary amounts, active labels |
+| Muted Text (`--gf-text-muted`) | `#475569` (`slate-600`) | `#9a9aa3` (carbon-400) | Captions, secondary labels, timestamps (≥4.5:1 AA) |
+| Input Placeholder (`--gf-placeholder`) | `#475569` (`slate-600`) | `#9a9aa3` (carbon-400) | Form placeholders (≥4.5:1 AA) |
+| Primary Action (`--gf-accent`) | `#047857` (`emerald-700`) | `#059669` (`emerald-600`) | Primary filled buttons with `#ffffff` text (>4.7:1 AA) |
+| Primary Hover (`--gf-accent-hover`) | `#065f46` (`emerald-800`) | `#047857` (`emerald-700`) | Primary button hover state |
 | Semantic Status | `emerald-700` / `amber-500` / `rose-600` | `emerald-400` / `amber-400` / `rose-400` | Income/Approve, Caution/Offline, Spend/Debt/Block |
 
 Tailwind v4 `@theme inline` maps these variables to `bg-canvas`, `bg-surface`, `text-ink`, `text-muted`, `bg-accent`, and `hover:bg-accent-hover` so theme toggles resolve dynamically at runtime. Reusable primitives (`Card`, `Button`, `Input`, `Select`) live in [web/src/components/ui.tsx](web/src/components/ui.tsx).

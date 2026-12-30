@@ -31,13 +31,25 @@
 
   html.dark {
     color-scheme: dark;
-    --gf-bg-canvas: #020617;
-    --gf-bg-surface: #0f172a;
-    --gf-text-primary: #f1f5f9;
-    --gf-text-muted: #94a3b8;
-    --gf-placeholder: #94a3b8;
-    --gf-accent: #047857;
-    --gf-accent-hover: #065f46;
+    --gf-bg-canvas: #09090b;
+    --gf-bg-surface: #111113;
+    --gf-text-primary: #f4f4f5;
+    --gf-text-muted: #9a9aa3;
+    --gf-placeholder: #9a9aa3;
+    --gf-accent: #059669;
+    --gf-accent-hover: #047857;
+    /* Obsidian Carbon neutral graphite ramp for dark:*-slate-* utilities */
+    --color-slate-950: #09090b;
+    --color-slate-900: #111113;
+    --color-slate-800: #19191c;
+    --color-slate-700: #2e2e34;
+    --color-slate-600: #3f3f46;
+    --color-slate-500: #71717a;
+    --color-slate-400: #9a9aa3;
+    --color-slate-300: #d4d4d8;
+    --color-slate-200: #e4e4e7;
+    --color-slate-100: #f4f4f5;
+    --color-slate-50: #fafafa;
     background-color: var(--gf-bg-canvas);
   }
 
