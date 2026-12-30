@@ -271,7 +271,7 @@ export function Layout({
       {/* Main Content Area */}
       <div className="flex-1 md:pl-64 flex flex-col min-h-screen">
         {/* Mobile Sticky Top Bar */}
-        <header className="sticky top-0 z-20 safe-top bg-white/85 dark:bg-[#121318]/75 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800">
+        <header className="sticky top-0 z-20 safe-top bg-white dark:bg-[#131419] border-b border-slate-200/80 dark:border-slate-800">
           <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
             {/* Mobile Ledger Switcher Pill */}
             <div className="relative md:hidden">
