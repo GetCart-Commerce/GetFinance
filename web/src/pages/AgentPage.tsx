@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bot,
   Send,
@@ -16,6 +16,7 @@ import {
   Wrench,
   Settings,
   AlertCircle,
+  Copy,
 } from 'lucide-react';
 import {
   api,
@@ -30,6 +31,7 @@ import {
 } from '../lib/api';
 import { formatMinor } from '../lib/format';
 import { formatShortDateTime, formatWindowLabel, scheduleStatusTone } from '../lib/agentHelpers';
+import { ChatMarkdown } from '../components/ChatMarkdown';
 
 interface AgentPageProps {
   activeLedger: Ledger;
@@ -68,6 +70,8 @@ export function AgentPage({
   const [chatError, setChatError] = useState('');
   const [lastStagedBanner, setLastStagedBanner] = useState(0);
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
+  const [copiedMsgId, setCopiedMsgId] = useState('');
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   // Review queue state
   const [stagedEntries, setStagedEntries] = useState<StagedEntry[]>([]);
@@ -130,6 +134,30 @@ export function AgentPage({
   useEffect(() => {
     loadStaged(stagedFilter);
   }, [stagedFilter, loadStaged]);
+
+  useEffect(() => {
+    if (tab !== 'chat' || (messages.length === 0 && !sending)) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    messagesEndRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'end',
+    });
+  }, [messages, sending, tab]);
+
+  const handleCopyMessage = async (msgId: string, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedMsgId(msgId);
+      window.setTimeout(() => {
+        setCopiedMsgId((prev) => (prev === msgId ? '' : prev));
+      }, 2000);
+    } catch {
+      onNotify('Failed to copy response');
+    }
+  };
 
   const selectConversation = async (convId: string) => {
     setActiveConvId(convId);
@@ -286,7 +314,7 @@ export function AgentPage({
   const activeConnCount = connections.filter((c) => c.status === 'connected').length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -379,14 +407,14 @@ export function AgentPage({
 
       {/* TAB 1: CHAT */}
       {tab === 'chat' && (
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4 min-w-0 overflow-hidden">
           {/* Top Bar: Conversations + Mode */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 w-full sm:flex-1 sm:max-w-sm">
               <select
                 value={activeConvId}
                 onChange={(e) => selectConversation(e.target.value)}
-                className="flex-1 max-w-xs rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
+                className="flex-1 min-w-0 w-full truncate rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
               >
                 <option value="">New Conversation</option>
                 {conversations.map((c) => (
@@ -399,7 +427,7 @@ export function AgentPage({
                 type="button"
                 onClick={() => selectConversation('')}
                 title="Start new conversation"
-                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="shrink-0 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -408,19 +436,19 @@ export function AgentPage({
                   type="button"
                   onClick={handleDeleteConversation}
                   title="Delete conversation"
-                  className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-950 text-rose-600 dark:text-rose-400 cursor-pointer"
+                  className="shrink-0 p-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-950 text-rose-600 dark:text-rose-400 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">Import Mode:</span>
+            <div className="flex items-center justify-between sm:justify-end gap-2 text-xs min-w-0 shrink-0">
+              <span className="text-slate-500 dark:text-slate-400 font-medium shrink-0">Import Mode:</span>
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value as 'review_queue' | 'auto_post')}
-                className="rounded-xl px-2.5 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
+                className="min-w-0 rounded-xl px-2.5 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700"
               >
                 <option value="review_queue">Review Queue (Safe)</option>
                 <option value="auto_post">Auto-Post to Ledger</option>
@@ -450,13 +478,14 @@ export function AgentPage({
           )}
 
           {/* Messages */}
-          <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+          <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
             {messages.map((m) => {
               const isUser = m.role === 'user';
               const steps = (m.tool_steps || []) as AgentToolStep[];
               const stepsOpen = Boolean(expandedSteps[m.id]);
+              const isCopied = copiedMsgId === m.id;
               return (
-                <div key={m.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} space-y-1.5`}>
+                <div key={m.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} space-y-1.5 min-w-0`}>
                   {!isUser && steps.length > 0 && (
                     <div className="w-full max-w-2xl">
                       <button
@@ -491,15 +520,37 @@ export function AgentPage({
                       )}
                     </div>
                   )}
-                  <div
-                    className={`max-w-2xl rounded-2xl px-4 py-2.5 text-xs sm:text-sm whitespace-pre-wrap leading-relaxed ${
-                      isUser
-                        ? 'bg-emerald-700 text-white'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200/70 dark:border-slate-700'
-                    }`}
-                  >
-                    {m.content}
-                  </div>
+                  {isUser ? (
+                    <div className="max-w-[85%] sm:max-w-xl rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap break-words leading-relaxed bg-emerald-700 text-white">
+                      {m.content}
+                    </div>
+                  ) : (
+                    <div className="w-full sm:w-auto max-w-full sm:max-w-2xl min-w-0 space-y-1">
+                      <div className="rounded-2xl px-4 py-3 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200/70 dark:border-slate-700 min-w-0 overflow-hidden">
+                        <ChatMarkdown content={m.content} />
+                      </div>
+                      <div className="flex items-center gap-2 pl-1">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyMessage(m.id, m.content)}
+                          aria-label={isCopied ? 'Copied response' : 'Copy response'}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                        >
+                          {isCopied ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                              <span className="text-emerald-700 dark:text-emerald-400">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -509,6 +560,7 @@ export function AgentPage({
                 <span>Agent is thinking and calling tools...</span>
               </div>
             )}
+            <div ref={messagesEndRef} />
           </div>
 
           {lastStagedBanner > 0 && (
@@ -537,7 +589,7 @@ export function AgentPage({
               e.preventDefault();
               handleSend();
             }}
-            className="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800"
+            className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 min-w-0"
           >
             <input
               type="text"
@@ -545,12 +597,12 @@ export function AgentPage({
               onChange={(e) => setDraft(e.target.value)}
               disabled={!canEdit || sending}
               placeholder={canEdit ? 'Ask the AI Agent to scrape Gmail, audit spending, or create a schedule...' : 'Viewer role cannot send chat actions'}
-              className="flex-1 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
+              className="flex-1 min-w-0 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-600 dark:placeholder:text-slate-400 border border-slate-200 dark:border-slate-700"
             />
             <button
               type="submit"
               disabled={!canEdit || sending || !draft.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Send</span>
@@ -783,7 +835,11 @@ export function AgentPage({
                                     Created: {run.entries_created} | Staged: {run.entries_staged} | Tools: {run.tool_calls_count}
                                   </span>
                                 </div>
-                                {run.summary && <div className="text-slate-700 dark:text-slate-200">{run.summary}</div>}
+                                {run.summary && (
+                                  <div className="pt-1">
+                                    <ChatMarkdown content={run.summary} compact />
+                                  </div>
+                                )}
                                 {run.error_message && <div className="text-rose-600 dark:text-rose-400">{run.error_message}</div>}
                               </div>
                             ))}
