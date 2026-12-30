@@ -8,8 +8,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/leroymichael/get-finance/backend/internal/auth"
-	"github.com/leroymichael/get-finance/backend/internal/connectors"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/auth"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/connectors"
 )
 
 const connOAuthStateCookie = "gf_conn_oauth_state"

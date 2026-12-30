@@ -19,7 +19,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/leroymichael/get-finance/backend/internal/ledger"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ledger"
 )
 
 var monthMap = map[string]int{
@@ -940,15 +940,15 @@ func classifySingle(tx *ParsedTx) {
 		tx.UXAction, tx.CategoryHint = "move", "Emergency Fund (RDPU)"
 	case anyContains(u, "ALLIANZ", "PRUDENTIAL", "AXA", "MANULIFE", "BPJS"):
 		tx.UXAction, tx.CategoryHint = "spend", "Family Support & Insurance"
-	case anyContains(u, "OPENAI", "ANTHROPIC", "CLAUDE", "GREENCLOUD", "CLOUDFLARE", "SKOOL.COM", "GOOGLE ONE", "GOOGLE G1AI", "GOOGLE*ONE", "SPOTIFY", "NETFLIX", "YOUTUBE"):
+	case anyContains(u, "OPENAI", "ANTHROPIC", "CLAUDE", "CLOUDFLARE", "GOOGLE ONE", "GOOGLE*ONE", "SPOTIFY", "NETFLIX", "YOUTUBE"):
 		tx.UXAction, tx.CategoryHint = "spend", "Subscriptions & Tech"
-	case anyContains(u, "SPBU", "FLAZZ BCA", "GRAB*", "GRAB TRANSPORT", "GOJEK", "BQUIK", "CAR WASH", "KILAT WASH", "KLINIK BAN", "TIREPRO", "PARKIR"):
+	case anyContains(u, "SPBU", "FLAZZ BCA", "GRAB*", "GRAB TRANSPORT", "GOJEK", "CAR WASH", "PARKIR"):
 		tx.UXAction, tx.CategoryHint = "spend", "Transport & Fuel"
-	case anyContains(u, "SHOPEE", "TTS BY TKPD", "TOKOPED", "TAOBAO", "UNIQLO", "OLIVE YOUNG", "PELAGO", "JNE SALES", "OH SOME", "BLIBLI.COM", "OVO", "GOPAY"):
+	case anyContains(u, "SHOPEE", "TOKOPED", "UNIQLO", "BLIBLI.COM", "OVO", "GOPAY"):
 		tx.UXAction, tx.CategoryHint = "spend", "Shopping & Retail"
 	case anyContains(u, "PLN PREPAID", "MYTELKOMSE", "PT INDOSAT", "TELKOM", "BIAYA ADM", "BEA METERAI", "FEE TRF QR"):
 		tx.UXAction, tx.CategoryHint = "spend", "Bills & Utilities"
-	case anyContains(u, "FITNESS", "GYM", "BARBER", "CLINIC", "APOTEK", "HOSPITAL", "DR.STRETCH"):
+	case anyContains(u, "FITNESS", "GYM", "BARBER", "CLINIC", "APOTEK", "HOSPITAL"):
 		tx.UXAction, tx.CategoryHint = "spend", "Health & Grooming"
 	case anyContains(u, "TICKET", "CINEMA", "XXI", "CGV", "TARIKAN ATM"):
 		tx.UXAction, tx.CategoryHint = "spend", "Entertainment & Misc"

@@ -15,10 +15,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/leroymichael/get-finance/backend/internal/auth"
-	"github.com/leroymichael/get-finance/backend/internal/connectors"
-	"github.com/leroymichael/get-finance/backend/internal/db"
-	"github.com/leroymichael/get-finance/backend/internal/ledger"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/auth"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/connectors"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/db"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ledger"
 )
 
 func setupConnectorsDB(t *testing.T) (*pgxpool.Pool, *auth.Service, *ledger.Service) {

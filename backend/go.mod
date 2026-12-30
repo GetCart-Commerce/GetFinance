@@ -1,4 +1,4 @@
-module github.com/leroymichael/get-finance/backend
+module github.com/GetCart-Commerce/GetFinance/backend
 
 go 1.24.3
 

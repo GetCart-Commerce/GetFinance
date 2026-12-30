@@ -48,7 +48,7 @@ GetFinance is a self-hosted, Coolify-ready, mobile-first PWA backed by a Go API 
 Tests live strictly at three pre-agreed high-level seams, verifying external behavior against real dependencies or independent ground truth (never mocking internal collaborators or asserting implementation details):
 
 1. **HTTP API Seam (Go integration tests against real PostgreSQL)**: Exercises auth, **Ledger** isolation, **Family Wallet** RBAC, double-entry zero-sum invariants, multi-currency net worth, **Affordability Check**, **Goal Buckets** + KPR DSR math, and `/mcp` JSON-RPC tools end-to-end.
-2. **Statement Parser Seam (Go tests against real PDF/CSV fixtures)**: Exercises all 4 Indonesian bank parsers and CSV parser directly against the 13 real bank PDFs, asserting `Opening + In - Out == Closing` (`Reconciliation Residual == 0`), exact economic/excluded counts, and `dedup_hash` stability.
+2. **Statement Parser Seam (Go tests against sample PDF/CSV fixtures)**: Exercises all 4 Indonesian bank parsers and CSV parser directly against sample bank statement PDFs, asserting `Opening + In - Out == Closing` (`Reconciliation Residual == 0`), exact economic/excluded counts, and `dedup_hash` stability.
 3. **PWA Offline & Mobile UI Seam (Vitest + Playwright)**: Exercises IndexedDB read cache + **Offline Outbox** idempotency and live mobile (390x844) + desktop (1280x800) UI rendering and interactive flows.
 
 ## Out of Scope

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leroymichael/get-finance/backend/internal/ledger"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ledger"
 )
 
 func TestHoldingsInstrumentsAndRevalue(t *testing.T) {

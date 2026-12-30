@@ -5,9 +5,9 @@ import { formatMinor, parseHumanAmountToMinor } from './format';
 
 describe('PWA Offline Read Cache & Outbox Seam', () => {
   it('hydrates cached balance sheet snapshots from IndexedDB', async () => {
-    await saveReadCache('summary:ledger-1', { net_worth_minor: 7298704900 });
+    await saveReadCache('summary:ledger-1', { net_worth_minor: 5000000000 });
     const cached = await loadReadCache<{ net_worth_minor: number }>('summary:ledger-1');
-    expect(cached?.net_worth_minor).toBe(7298704900);
+    expect(cached?.net_worth_minor).toBe(5000000000);
   });
 
   it('queues offline quick-add entries and flushes them idempotently once online', async () => {
@@ -45,7 +45,7 @@ describe('PWA Offline Read Cache & Outbox Seam', () => {
   it('parses Indonesian shorthand amounts and formats minor units cleanly', () => {
     expect(parseHumanAmountToMinor('120k')).toBe(12000000);
     expect(parseHumanAmountToMinor('1.5jt')).toBe(150000000);
-    expect(formatMinor(1255000000, 'IDR')).toBe('Rp 12.550.000');
+    expect(formatMinor(1000000000, 'IDR')).toBe('Rp 10.000.000');
     expect(formatMinor(100000, 'USD')).toBe('$1,000.00');
   });
 });

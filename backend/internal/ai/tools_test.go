@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leroymichael/get-finance/backend/internal/advisor"
-	"github.com/leroymichael/get-finance/backend/internal/ai"
-	"github.com/leroymichael/get-finance/backend/internal/auth"
-	"github.com/leroymichael/get-finance/backend/internal/db"
-	"github.com/leroymichael/get-finance/backend/internal/ledger"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/advisor"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ai"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/auth"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/db"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ledger"
 )
 
 func TestCompleteWithToolsOpenAIGeminiAnthropic(t *testing.T) {

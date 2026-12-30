@@ -5,7 +5,7 @@ import { ChatMarkdown, sanitizeMarkdownUrl } from './ChatMarkdown';
 
 describe('sanitizeMarkdownUrl', () => {
   it('allows http, https, and mailto URLs', () => {
-    expect(sanitizeMarkdownUrl('https://getfinance.powerup.id')).toBe('https://getfinance.powerup.id');
+    expect(sanitizeMarkdownUrl('https://example.com')).toBe('https://example.com');
     expect(sanitizeMarkdownUrl('http://localhost:8080/api')).toBe('http://localhost:8080/api');
     expect(sanitizeMarkdownUrl('mailto:support@example.com')).toBe('mailto:support@example.com');
   });

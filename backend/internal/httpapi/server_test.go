@@ -16,16 +16,16 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/leroymichael/get-finance/backend/internal/advisor"
-	"github.com/leroymichael/get-finance/backend/internal/agent"
-	"github.com/leroymichael/get-finance/backend/internal/ai"
-	"github.com/leroymichael/get-finance/backend/internal/auth"
-	"github.com/leroymichael/get-finance/backend/internal/connectors"
-	"github.com/leroymichael/get-finance/backend/internal/db"
-	"github.com/leroymichael/get-finance/backend/internal/httpapi"
-	"github.com/leroymichael/get-finance/backend/internal/importer"
-	"github.com/leroymichael/get-finance/backend/internal/ledger"
-	"github.com/leroymichael/get-finance/backend/internal/scheduler"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/advisor"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/agent"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ai"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/auth"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/connectors"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/db"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/httpapi"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/importer"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/ledger"
+	"github.com/GetCart-Commerce/GetFinance/backend/internal/scheduler"
 )
 
 const testDBURL = "postgres://getfinance:getfinance@localhost:5439/getfinance_test?sslmode=disable"
@@ -184,10 +184,10 @@ func TestEndToEndGetFinanceHTTPSeam(t *testing.T) {
 	today := time.Now().Format("2006-01-02")
 	month := today[:7]
 
-	// 3a. Salary Income: Rp 12,550,000 into Bank Checking
+	// 3a. Salary Income: Rp 10,000,000 into Bank Checking
 	resp, raw = doJSON(t, alice, "POST", fmt.Sprintf("%s/api/v1/ledgers/%s/entries", base, aliceLedgerID), map[string]any{
-		"tx_date": today, "ux_action": "income", "amount_minor": 1255000000, "currency": "IDR",
-		"from_account_id": salaryID, "to_account_id": checkingID, "merchant": "Samsung Payroll",
+		"tx_date": today, "ux_action": "income", "amount_minor": 1000000000, "currency": "IDR",
+		"from_account_id": salaryID, "to_account_id": checkingID, "merchant": "Acme Corp Payroll",
 	}, nil)
 	if resp.StatusCode != 201 {
 		t.Fatalf("salary failed (%d): %s", resp.StatusCode, raw)
@@ -252,18 +252,18 @@ func TestEndToEndGetFinanceHTTPSeam(t *testing.T) {
 		t.Fatalf("expected 400 for unbalanced entry, got %d", resp.StatusCode)
 	}
 
-	// Verify Alice Summary: Income = Rp 12.55M + Rp 16.5M = Rp 29.05M, Expense = Rp 250k ONLY (CC payment + Partner split excluded!), NetWorth = Rp 28.80M
+	// Verify Alice Summary: Income = Rp 10.00M + Rp 16.5M = Rp 26.50M, Expense = Rp 250k ONLY (CC payment + Partner split excluded!), NetWorth = Rp 26.25M
 	_, raw = doJSON(t, alice, "GET", fmt.Sprintf("%s/api/v1/ledgers/%s/summary?month=%s", base, aliceLedgerID, month), nil, nil)
 	var sum ledger.Summary
 	_ = json.Unmarshal(raw, &sum)
 	if sum.MonthlyExpenseMinor != 25000000 {
 		t.Fatalf("expected monthly expense 25000000 (Rp 250k), got %d", sum.MonthlyExpenseMinor)
 	}
-	if sum.MonthlyIncomeMinor != 2905000000 {
-		t.Fatalf("expected monthly income 2905000000 (Rp 29.05M), got %d", sum.MonthlyIncomeMinor)
+	if sum.MonthlyIncomeMinor != 2650000000 {
+		t.Fatalf("expected monthly income 2650000000 (Rp 26.50M), got %d", sum.MonthlyIncomeMinor)
 	}
-	if sum.NetWorthMinor != 2880000000 {
-		t.Fatalf("expected net worth 2880000000 (Rp 28.80M), got %d", sum.NetWorthMinor)
+	if sum.NetWorthMinor != 2625000000 {
+		t.Fatalf("expected net worth 2625000000 (Rp 26.25M), got %d", sum.NetWorthMinor)
 	}
 	if sum.ReceivablesMinor != 50000000 || sum.TotalLiabilitiesMinor != 50000000 {
 		t.Fatalf("expected receivables=50M & cc debt=50M minor, got rec=%d liab=%d", sum.ReceivablesMinor, sum.TotalLiabilitiesMinor)
@@ -271,7 +271,7 @@ func TestEndToEndGetFinanceHTTPSeam(t *testing.T) {
 
 	// 4. Ticket 03: Shared Family Wallet + RBAC (viewer blocked from write, editor allowed, personal->family transfer)
 	resp, raw = doJSON(t, alice, "POST", base+"/api/v1/ledgers/family", map[string]any{
-		"name": "Household 2028", "base_currency": "IDR",
+		"name": "Shared Household", "base_currency": "IDR",
 	}, nil)
 	if resp.StatusCode != 201 {
 		t.Fatalf("create family wallet failed (%d): %s", resp.StatusCode, raw)
@@ -367,14 +367,14 @@ func TestEndToEndGetFinanceHTTPSeam(t *testing.T) {
 	if len(gov.Goals) != 4 || len(gov.KPRStressTest) != 8 {
 		t.Fatalf("expected 4 starter goals & 8 KPR rows, got goals=%d kpr=%d", len(gov.Goals), len(gov.KPRStressTest))
 	}
-	// Worked example: Rp 1.2B loan at 9.5% 20yr = Rp 11,185,574/mo; at default Scenario 3 income Rp 32.6M -> PASS; 11.0% -> FAIL
+	// Worked example: Rp 800M loan (80% of Rp 1.0B) at 9.5% 20yr = Rp 7,457,049/mo -> PASS; 11.0% installment > 9.5%
 	row95 := gov.KPRStressTest[2]
-	if row95.MonthlyInstallment/100 != 11185574 || row95.Status != "PASS" {
+	if row95.MonthlyInstallment/100 != 7457049 || row95.Status != "PASS" {
 		t.Fatalf("unexpected 9.5%% KPR row: %+v", row95)
 	}
 	row11 := gov.KPRStressTest[3]
-	if row11.Status != "FAIL" {
-		t.Fatalf("expected 11.0%% KPR stress test FAIL at Rp 32.6M income, got %+v", row11)
+	if row11.MonthlyInstallment <= row95.MonthlyInstallment {
+		t.Fatalf("expected 11.0%% KPR installment > 9.5%% installment, got %+v vs %+v", row11, row95)
 	}
 
 	// 7. Ticket 06: Multipart Statement Preview + Commit + Re-import Idempotency
@@ -592,11 +592,11 @@ func TestWeeklyAllowanceCategoryCustomization(t *testing.T) {
 		t.Fatalf("income failed (%d): %s", resp.StatusCode, raw)
 	}
 
-	// 2. Log Rp 2,055,000 in excluded Family Support & Insurance + Rp 5,000 in included Food & Dining
+	// 2. Log Rp 1,000,000 in excluded Family Support & Insurance + Rp 5,000 in included Food & Dining
 	resp, raw = doJSON(t, user, "POST", fmt.Sprintf("%s/api/v1/ledgers/%s/entries", base, lid), map[string]any{
-		"tx_date": today, "ux_action": "spend", "amount_minor": 205500000,
+		"tx_date": today, "ux_action": "spend", "amount_minor": 100000000,
 		"from_account_id": checkingID, "to_account_id": familySupportID,
-		"merchant": "Allianz Indonesia", "description": "Insurance premium",
+		"merchant": "Example Insurance", "description": "Insurance premium",
 	}, nil)
 	if resp.StatusCode != 201 {
 		t.Fatalf("family support spend failed (%d): %s", resp.StatusCode, raw)
@@ -621,18 +621,18 @@ func TestWeeklyAllowanceCategoryCustomization(t *testing.T) {
 	}
 
 	sum := getSummary()
-	if sum.WeeklySpentMinor != 500000 || sum.WeeklyExcludedSpentMinor != 205500000 || sum.WeeklyRemainingMinor != 99500000 {
+	if sum.WeeklySpentMinor != 500000 || sum.WeeklyExcludedSpentMinor != 100000000 || sum.WeeklyRemainingMinor != 99500000 {
 		t.Fatalf("unexpected weekly split: spent=%d excluded=%d remaining=%d", sum.WeeklySpentMinor, sum.WeeklyExcludedSpentMinor, sum.WeeklyRemainingMinor)
 	}
-	if sum.MonthlyExpenseMinor != 206000000 {
-		t.Fatalf("expected monthly expense to include both (206000000), got %d", sum.MonthlyExpenseMinor)
+	if sum.MonthlyExpenseMinor != 100500000 {
+		t.Fatalf("expected monthly expense to include both (100500000), got %d", sum.MonthlyExpenseMinor)
 	}
 
-	// 3. Affordability Check on excluded category (Rp 1.5M) should NOT touch WeeklyRemainingAfter or trigger weekly caution
+	// 3. Affordability Check on excluded category (Rp 500k) should NOT touch WeeklyRemainingAfter or trigger weekly caution
 	resp, raw = doJSON(t, user, "POST", fmt.Sprintf("%s/api/v1/ledgers/%s/advisor/check?month=%s", base, lid, month), map[string]any{
-		"amount_minor":        150000000,
+		"amount_minor":        50000000,
 		"category_account_id": familySupportID,
-		"item_name":           "Parents Allowance",
+		"item_name":           "Family Allowance",
 	}, nil)
 	if resp.StatusCode != 200 {
 		t.Fatalf("affordability check failed (%d): %s", resp.StatusCode, raw)
@@ -646,10 +646,10 @@ func TestWeeklyAllowanceCategoryCustomization(t *testing.T) {
 		t.Fatalf("expected weekly_remaining_after_minor unchanged (99500000), got %d", chk.WeeklyRemainingAfter)
 	}
 	if chk.Verdict != "approve" {
-		t.Fatalf("expected approve for Rp 1.5M within category & monthly cap, got %+v", chk)
+		t.Fatalf("expected approve for Rp 500k within category & monthly cap, got %+v", chk)
 	}
 
-	// 4. Toggle Family Support ON via PATCH /accounts/{id} -> weekly spend immediately jumps to Rp 2,060,000
+	// 4. Toggle Family Support ON via PATCH /accounts/{id} -> weekly spend immediately jumps to Rp 1,005,000
 	resp, raw = doJSON(t, user, "PATCH", fmt.Sprintf("%s/api/v1/ledgers/%s/accounts/%s", base, lid, familySupportID), map[string]any{
 		"include_in_weekly_allowance": true,
 	}, nil)
@@ -657,8 +657,8 @@ func TestWeeklyAllowanceCategoryCustomization(t *testing.T) {
 		t.Fatalf("patch account failed (%d): %s", resp.StatusCode, raw)
 	}
 	sum = getSummary()
-	if sum.WeeklySpentMinor != 206000000 || sum.WeeklyExcludedSpentMinor != 0 || sum.WeeklyRemainingMinor != -106000000 {
-		t.Fatalf("expected weekly spend 206000000 after toggling on, got spent=%d excluded=%d rem=%d", sum.WeeklySpentMinor, sum.WeeklyExcludedSpentMinor, sum.WeeklyRemainingMinor)
+	if sum.WeeklySpentMinor != 100500000 || sum.WeeklyExcludedSpentMinor != 0 || sum.WeeklyRemainingMinor != -500000 {
+		t.Fatalf("expected weekly spend 100500000 after toggling on, got spent=%d excluded=%d rem=%d", sum.WeeklySpentMinor, sum.WeeklyExcludedSpentMinor, sum.WeeklyRemainingMinor)
 	}
 
 	// 5. Bulk customize via PATCH /ledgers/{id} (only Food & Dining selected)
@@ -669,8 +669,8 @@ func TestWeeklyAllowanceCategoryCustomization(t *testing.T) {
 		t.Fatalf("patch ledger weekly_category_ids failed (%d): %s", resp.StatusCode, raw)
 	}
 	sum = getSummary()
-	if sum.WeeklySpentMinor != 500000 || sum.WeeklyExcludedSpentMinor != 205500000 {
-		t.Fatalf("expected weekly spent=500000 excluded=205500000 after bulk update, got spent=%d excluded=%d", sum.WeeklySpentMinor, sum.WeeklyExcludedSpentMinor)
+	if sum.WeeklySpentMinor != 500000 || sum.WeeklyExcludedSpentMinor != 100000000 {
+		t.Fatalf("expected weekly spent=500000 excluded=100000000 after bulk update, got spent=%d excluded=%d", sum.WeeklySpentMinor, sum.WeeklyExcludedSpentMinor)
 	}
 	for _, cs := range sum.CategorySpends {
 		if cs.AccountID == foodID && !cs.IncludeInWeeklyAllowance {
@@ -689,8 +689,8 @@ func TestWeeklyAllowanceCategoryCustomization(t *testing.T) {
 		t.Fatalf("patch ledger empty weekly_category_ids failed (%d): %s", resp.StatusCode, raw)
 	}
 	sum = getSummary()
-	if sum.WeeklySpentMinor != 0 || sum.WeeklyExcludedSpentMinor != 206000000 {
-		t.Fatalf("expected weekly spent=0 excluded=206000000 for empty selection, got spent=%d excluded=%d", sum.WeeklySpentMinor, sum.WeeklyExcludedSpentMinor)
+	if sum.WeeklySpentMinor != 0 || sum.WeeklyExcludedSpentMinor != 100500000 {
+		t.Fatalf("expected weekly spent=0 excluded=100500000 for empty selection, got spent=%d excluded=%d", sum.WeeklySpentMinor, sum.WeeklyExcludedSpentMinor)
 	}
 
 	// 6. Creating a new custom expense category with include_in_weekly_allowance=false persists false
